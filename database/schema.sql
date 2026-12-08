@@ -1,4 +1,4 @@
--- Simpar FinOps Control Tower - esquema relacional (PostgreSQL 14+)
+-- FlipOps - esquema relacional (PostgreSQL 14+)
 -- Todas as tabelas de negocio chegam a "org" via dim_company: base para multi-tenancy (SaaS).
 
 CREATE TABLE org (

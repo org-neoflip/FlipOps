@@ -50,8 +50,8 @@ export default function App() {
                 <svg width="20" height="20" viewBox="0 0 32 32"><path d="M6 22l7-8 5 5 8-11" stroke="#fff" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </Box>
               <Box>
-                <Typography sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.15 }}>Simpar FinOps</Typography>
-                <Typography sx={{ fontSize: 12, color: '#98A2B3', lineHeight: 1.15 }}>Control Tower</Typography>
+                <Typography sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.15 }}>FlipOps</Typography>
+                <Typography sx={{ fontSize: 12, color: '#98A2B3', lineHeight: 1.15 }}>FinOps</Typography>
               </Box>
             </Box>
           </Box>

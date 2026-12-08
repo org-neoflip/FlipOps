@@ -2,7 +2,7 @@
 
 ## Opção A · um comando (WSL/Linux, sem Docker e sem sudo)
 ```bash
-cd simpar-finops-control-tower
+cd FlipOps
 ./scripts/run_demo.sh      # cria venv, sobe PostgreSQL embarcado, carrega dados fictícios, compila o frontend e inicia a API
 ```
 Abra **http://localhost:8000**. Requer `python3` e `node` 20+ (no PATH ou em `~/.local/node/bin`).

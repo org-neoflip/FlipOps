@@ -1,4 +1,4 @@
-# Simpar FinOps Control Tower
+# FlipOps
 
 Plataforma executiva de FinOps multi-cloud do Grupo Simpar (Simpar, Movida, JSL, Vamos, Automob, CSInfra, CSBrasil) para AWS, Azure, OCI, Google Cloud e Huawei Cloud.
 

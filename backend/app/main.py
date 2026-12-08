@@ -13,7 +13,7 @@ from .config import ROOT, settings
 from .routers import (company, connections, copilot, executive, governance, inventory, meta, opportunities,
                       showback)
 
-app = FastAPI(title="Simpar FinOps Control Tower", version="1.0.0",
+app = FastAPI(title="FlipOps", version="1.0.0",
               description="API de FinOps multi-cloud do Grupo Simpar (modo demonstração com dados fictícios).")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
