@@ -13,6 +13,7 @@ import { api, Meta, MetaCtx } from './api'
 import { mlong } from './format'
 import { C } from './theme'
 import { DemoChip, Loading } from './components/ui'
+import { FlipOpsLogo } from './components/Logo'
 import Executive from './pages/Executive'
 import Company from './pages/Company'
 import Showback from './pages/Showback'
@@ -46,9 +47,7 @@ export default function App() {
         <Box component="aside" sx={{ width: 256, flexShrink: 0, bgcolor: C.navy, color: '#fff', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
           <Box sx={{ p: 2.5, pb: 2 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              <Box sx={{ width: 34, height: 34, borderRadius: 2, bgcolor: C.indigo, display: 'grid', placeItems: 'center' }}>
-                <svg width="20" height="20" viewBox="0 0 32 32"><path d="M6 22l7-8 5 5 8-11" stroke="#fff" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              </Box>
+              <FlipOpsLogo size={34} />
               <Box>
                 <Typography sx={{ fontWeight: 700, fontSize: 14, lineHeight: 1.15 }}>FlipOps</Typography>
                 <Typography sx={{ fontSize: 12, color: '#98A2B3', lineHeight: 1.15 }}>FinOps</Typography>
