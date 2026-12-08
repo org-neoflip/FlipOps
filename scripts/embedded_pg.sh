@@ -4,8 +4,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PGBIN="$(ls -d "$ROOT"/backend/.venv/lib/python*/site-packages/pgserver/pginstall/bin | head -1)"
-PGDATA="$ROOT/.pgdata"
+PGDATA="${PGDATA:-$ROOT/.pgdata}"
 PGPORT="${PGPORT:-5432}"
+PGLOG="${PGLOG:-$ROOT/.pgdata.log}"
 case "${1:-start}" in
   start)
     if [ ! -d "$PGDATA" ]; then
@@ -13,7 +14,7 @@ case "${1:-start}" in
       "$PGBIN/initdb" -D "$PGDATA" -U postgres --auth=trust -E UTF8 --locale=C >/dev/null
     fi
     if "$PGBIN/pg_ctl" -D "$PGDATA" status >/dev/null 2>&1; then echo "PostgreSQL ja esta em execucao"; else
-      "$PGBIN/pg_ctl" -D "$PGDATA" -l "$ROOT/.pgdata.log" -o "-p $PGPORT -c listen_addresses=127.0.0.1 -k /tmp" -w start >/dev/null
+      "$PGBIN/pg_ctl" -D "$PGDATA" -l "$PGLOG" -o "-p $PGPORT -c listen_addresses=127.0.0.1 -k /tmp" -w start >/dev/null
       echo "PostgreSQL iniciado na porta $PGPORT"
     fi
     "$PGBIN/psql" -h 127.0.0.1 -p "$PGPORT" -U postgres -tAc "SELECT 1 FROM pg_roles WHERE rolname='finops'" | grep -q 1 || \
