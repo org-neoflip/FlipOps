@@ -126,6 +126,7 @@ def _tags(item: dict) -> dict:
 class OciConnector(CloudConnector):
     cloud = "oci"
     cost_source = "OCI Usage API (custos diarios por servico/compartment) + APIs de inventario"
+    auth_type = "API Key"
     fields = [
         ("tenancy_ocid", "OCID do tenancy", False, "ocid1.tenancy.oc1..aaaa…"),
         ("user_ocid", "OCID do usuário de leitura", False, "ocid1.user.oc1..aaaa…"),

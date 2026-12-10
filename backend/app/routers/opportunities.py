@@ -11,6 +11,11 @@ TYPE_DESC = {t[0]: t[5] for t in OPP_TYPES}
 LEVEL = {1: "Baixo", 2: "Médio", 3: "Alto"}
 
 
+def _level_idx(x: float) -> int:
+    """Arredonda para o nivel mais proximo com half-up (round() do Python e banker's: 2.5 -> 2)."""
+    return min(3, max(1, int(x + 0.5)))
+
+
 def _where(company, cloud, typ, status, effort, risk, open_only=False, search=None):
     w, p = ["org_id=:o"], {"o": org_id()}
     if open_only:
@@ -47,8 +52,8 @@ def summary(company: str | None = None, cloud: str | None = None):
                       "count": r["n"], "savings_monthly": round(r["savings"], 2), "savings_annual": round(r["savings"] * 12, 2),
                       "savings_pct": pct(r["savings"], r["cost"]), "addressable_cost": round(r["cost"], 2),
                       "pct_of_total_spend": pct(r["savings"], total_cost), "term_days": round(r["term_days"]),
-                      "effort_idx": round(r["effort_idx"], 2), "effort": LEVEL[round(r["effort_idx"])],
-                      "risk_idx": round(r["risk_idx"], 2), "risk": LEVEL[round(r["risk_idx"])],
+                      "effort_idx": round(r["effort_idx"], 2), "effort": LEVEL[_level_idx(r["effort_idx"])],
+                      "risk_idx": round(r["risk_idx"], 2), "risk": LEVEL[_level_idx(r["risk_idx"])],
                       "score": round(r["score"], 1), "captured_monthly": round(captured.get(r["opp_type"], 0) or 0, 2)})
     order = sorted(items, key=lambda x: -x["score"])
     n1, n2 = max(1, round(len(order) * 0.3)), max(1, round(len(order) * 0.7))

@@ -7,14 +7,17 @@ Modo demo apenas registra a execucao. Em modo live:
 from __future__ import annotations
 
 import json
+import logging
 from datetime import date, datetime
 
 from ..connectors.factory import get_connector
-from ..db import engine, execute, insert_returning, q, q1
+from ..db import engine, execute, q, q1
 from ..security import decrypt
 from ..services.common import add_months, org_id, reference_month, reset_org_code, set_org_code
 from ..services.mapping import load_rules, resolve_company_id, tag_value
 from sqlalchemy import text
+
+log = logging.getLogger(__name__)
 
 _IDLE_STATES = {"STOPPED", "TERMINATED", "SUSPENDED", "INACTIVE", "DELETED"}
 # recomendacao do conector -> opp_type do catalogo FlipOps
@@ -79,16 +82,14 @@ def sync_connection(conn_id: int) -> dict:
         def _res_progress(done: int, total: int, n: int) -> None:
             _progress(run_id, compartments_done=done, compartments_total=total, resources=n)
 
-        try:
-            resources = conn.fetch_resources(on_progress=_res_progress)
-        except TypeError:  # conectores que ainda nao aceitam callback de progresso
-            resources = conn.fetch_resources()
+        resources = conn.fetch_resources(on_progress=_res_progress)
         _progress(run_id, phase="recs", resources=len(resources))
         recs = conn.fetch_recommendations()
         _progress(run_id, phase="saving", recs=len(recs))
         fx = float(row["config"].get("fx_usd_brl", 5.0))
-        loaded = load_costs(row, costs, fx, rules)
-        nres = load_resources(row, resources, rules)
+        acc_cache: dict = {}
+        loaded = load_costs(row, costs, fx, rules, acc_cache)
+        nres = load_resources(row, resources, rules, acc_cache)
         nrecs = load_recommendations(row, recs, fx, rules)
         nengine = detect_opportunities(row, rules)
         extra = f"; {nengine} oportunidade(s) detectada(s)" if nengine else ""
@@ -99,6 +100,7 @@ def sync_connection(conn_id: int) -> dict:
         return {"status": "success", "mode": "live", "rows_cost": loaded, "rows_resources": nres,
                 "rows_recs": nrecs + nengine}
     except Exception as e:  # erro de credencial, SDK ausente, API indisponivel...
+        log.exception("sync_connection %s falhou", conn_id)
         # junta os erros parciais do conector (ex.: endpoints que falharam sem abortar o sync)
         partial = getattr(conn, "errors", None) or []
         detail = str(e)[:300]
@@ -109,25 +111,32 @@ def sync_connection(conn_id: int) -> dict:
         return {"status": "error", "message": detail}
 
 
-def _ensure_account(company_id: int, cloud: str, external_id: str, name: str) -> int:
-    acc = q1("SELECT id FROM cloud_account WHERE company_id=:c AND cloud_code=:cl AND external_id=:e",
-             c=company_id, cl=cloud, e=external_id)
-    if acc:
-        return acc["id"]
-    return insert_returning("""INSERT INTO cloud_account (company_id, cloud_code, external_id, name, env_scope)
-                               VALUES (:c,:cl,:e,:n,'live') RETURNING id""",
-                            c=company_id, cl=cloud, e=external_id, n=name or external_id)
+def _ensure_account(c, cache: dict, company_id: int, cloud: str, external_id: str, name: str) -> int:
+    """Resolve cloud_account dentro de uma transacao, com cache por sync (evita SELECT/INSERT por linha)."""
+    key = (company_id, cloud, external_id)
+    if key in cache:
+        return cache[key]
+    acc = c.execute(text("SELECT id FROM cloud_account WHERE company_id=:c AND cloud_code=:cl AND external_id=:e"),
+                    dict(c=company_id, cl=cloud, e=external_id)).scalar()
+    if acc is None:
+        acc = c.execute(text("""INSERT INTO cloud_account (company_id, cloud_code, external_id, name, env_scope)
+                                VALUES (:c,:cl,:e,:n,'live') RETURNING id"""),
+                        dict(c=company_id, cl=cloud, e=external_id, n=name or external_id)).scalar()
+    cache[key] = acc
+    return acc
 
 
-def load_costs(conn: dict, costs: list[dict], fx: float, rules: list[dict]) -> int:
-    """Grava custos agregados (conta x servico x mes) rateados por empresa via regras."""
+def load_costs(conn: dict, costs: list[dict], fx: float, rules: list[dict], acc_cache: dict) -> int:
+    """Grava custos agregados (conta x servico x mes) rateados por empresa via regras.
+    Uma unica transacao para todo o lote."""
     n = 0
-    for r in costs:
-        amt = r["cost"] * (fx if str(r.get("currency", "")).upper() in ("USD", "US$") else 1.0)
-        company = resolve_company_id(rules, r["account"], r.get("account_name"), r.get("tags"), conn["company_id"])
-        acc = _ensure_account(company, conn["cloud_code"], r["account"], r.get("account_name") or r["account"])
-        name = f"{r['service']} (agregado)"
-        with engine.begin() as c:
+    with engine.begin() as c:
+        for r in costs:
+            amt = r["cost"] * (fx if str(r.get("currency", "")).upper() in ("USD", "US$") else 1.0)
+            company = resolve_company_id(rules, r["account"], r.get("account_name"), r.get("tags"), conn["company_id"])
+            acc = _ensure_account(c, acc_cache, company, conn["cloud_code"], r["account"],
+                                  r.get("account_name") or r["account"])
+            name = f"{r['service']} (agregado)"
             rid = c.execute(text("SELECT id FROM resource WHERE account_id=:a AND resource_name=:n AND resource_type='aggregate'"),
                             dict(a=acc, n=name)).scalar()
             if rid is None:
@@ -139,7 +148,7 @@ def load_costs(conn: dict, costs: list[dict], fx: float, rules: list[dict]) -> i
             c.execute(text("""INSERT INTO cost_monthly (resource_id, month, cost_brl) VALUES (:r,:m,:v)
                               ON CONFLICT (resource_id, month) DO UPDATE SET cost_brl=EXCLUDED.cost_brl"""),
                       dict(r=rid, m=r["month"], v=round(amt, 2)))
-        n += 1
+            n += 1
     return n
 
 
@@ -160,18 +169,19 @@ def _resource_fields(r: dict) -> dict:
             "created_at": created}
 
 
-def load_resources(conn: dict, resources: list[dict], rules: list[dict]) -> int:
-    """Upsert idempotente do inventario real (por account_id + external_id)."""
+def load_resources(conn: dict, resources: list[dict], rules: list[dict], acc_cache: dict) -> int:
+    """Upsert idempotente do inventario real (por account_id + external_id). Uma unica transacao."""
     n = 0
     seen_ids: list[int] = []
     month = reference_month() or date.today().replace(day=1)
-    for r in resources:
-        tags = r.get("tags") or {}
-        company = resolve_company_id(rules, r["account"], r.get("account_name"), tags, conn["company_id"])
-        acc = _ensure_account(company, conn["cloud_code"], r["account"], r.get("account_name") or r["account"])
-        ext = r.get("external_id") or f"{r['type']}:{r.get('name')}"
-        f = _resource_fields(r)
-        with engine.begin() as c:
+    with engine.begin() as c:
+        for r in resources:
+            tags = r.get("tags") or {}
+            company = resolve_company_id(rules, r["account"], r.get("account_name"), tags, conn["company_id"])
+            acc = _ensure_account(c, acc_cache, company, conn["cloud_code"], r["account"],
+                                  r.get("account_name") or r["account"])
+            ext = r.get("external_id") or f"{r['type']}:{r.get('name')}"
+            f = _resource_fields(r)
             rid = c.execute(text("SELECT id FROM resource WHERE account_id=:a AND external_id=:e"),
                             dict(a=acc, e=ext)).scalar()
             if rid is None:
@@ -196,11 +206,10 @@ def load_resources(conn: dict, resources: list[dict], rules: list[dict]) -> int:
                 c.execute(text("""INSERT INTO cost_monthly (resource_id, month, cost_brl) VALUES (:r,:m,:v)
                                   ON CONFLICT (resource_id, month) DO UPDATE SET cost_brl=EXCLUDED.cost_brl"""),
                           dict(r=rid, m=month, v=round(float(r["monthly_cost"]), 2)))
-        seen_ids.append(rid)
-        n += 1
-    # recursos que sumiram da nuvem -> retired_at (somente os sincronizados por ETL, nao os agregados de custo)
-    if seen_ids:
-        with engine.begin() as c:
+            seen_ids.append(rid)
+            n += 1
+        # recursos que sumiram da nuvem -> retired_at (somente os sincronizados por ETL, nao os agregados de custo)
+        if seen_ids:
             c.execute(text("""UPDATE resource SET retired_at=now()
                               WHERE account_id IN (SELECT id FROM cloud_account WHERE company_id=:co AND cloud_code=:cl)
                                 AND external_id IS NOT NULL AND retired_at IS NULL AND id <> ALL(:ids)"""),
@@ -209,8 +218,9 @@ def load_resources(conn: dict, resources: list[dict], rules: list[dict]) -> int:
 
 
 def load_recommendations(conn: dict, recs: list[dict], fx: float, rules: list[dict]) -> int:
-    """Recomendacoes dos conectores (ou providers nativos) viram opportunities."""
-    n = 0
+    """Recomendacoes dos conectores (ou providers nativos) viram opportunities.
+    Lookup de resource_id em lote (um SELECT para todas as recomendacoes)."""
+    parsed = []
     for rec in recs:
         opp = _REC_TYPE_MAP.get(str(rec.get("type") or "").lower())
         if not opp:
@@ -221,13 +231,26 @@ def load_recommendations(conn: dict, recs: list[dict], fx: float, rules: list[di
         if savings <= 0:
             continue
         company = resolve_company_id(rules, rec.get("account") or "", None, {}, conn["company_id"])
+        parsed.append((rec, opp, savings, company))
+
+    # mapa (company_id, external_id da conta, resource_name) -> resource.id, numa unica query
+    exts = sorted({r.get("account") or "" for r, *_ in parsed})
+    names = sorted({r.get("resource") or "" for r, *_ in parsed})
+    rmap: dict[tuple, int] = {}
+    if exts and names:
+        for row in q("""SELECT r.id, ca.company_id AS co, ca.external_id AS acc, r.resource_name AS rn
+                         FROM resource r JOIN cloud_account ca ON ca.id = r.account_id
+                         WHERE ca.cloud_code = :cl AND ca.external_id = ANY(:exts)
+                           AND r.resource_name = ANY(:names)""",
+                      cl=conn["cloud_code"], exts=exts, names=names):
+            rmap[(row["co"], row["acc"], row["rn"])] = row["id"]
+
+    n = 0
+    for rec, opp, savings, company in parsed:
         effort, term, risk = _OPP_META.get(opp, ("Médio", 30, "Médio"))
         title = rec.get("title") or f"{opp} em {rec.get('service') or 'cloud'}"
-        resource_id = q1("""SELECT id FROM resource WHERE account_id IN
-                            (SELECT id FROM cloud_account WHERE company_id=:co AND cloud_code=:cl AND external_id=:a)
-                            AND resource_name=:n LIMIT 1""",
-                         co=company, cl=conn["cloud_code"], a=rec.get("account") or "", n=rec.get("resource") or "")
-        _upsert_opportunity(company, conn["cloud_code"], rec.get("account"), resource_id.get("id") if resource_id else None,
+        key = (company, rec.get("account") or "", rec.get("resource") or "")
+        _upsert_opportunity(company, conn["cloud_code"], rec.get("account"), rmap.get(key),
                             opp, title, rec.get("description"), savings, effort, term, risk)
         n += 1
     return n

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import unicodedata
 from datetime import date
@@ -13,9 +14,10 @@ from ..db import q
 from .common import add_months, org_id, reference_month
 from .copilot_tools import MONTH_PT, TOOL_SCHEMAS, TOOLS
 
-CLOUD_ALIASES = {"aws": ["aws", "amazon"], "azure": ["azure", "microsoft"], "oci": ["oci", "oracle"], "gcp": ["gcp", "google"], "huawei": ["huawei"]}
-COMPANY_ALIASES = {"simpar": ["simpar"], "movida": ["movida"], "jsl": ["jsl"], "vamos": ["vamos"], "automob": ["automob"],
-                   "csinfra": ["csinfra", "cs infra"], "csbrasil": ["csbrasil", "cs brasil"]}
+log = logging.getLogger(__name__)
+
+# sinonimos linguistico das clouds (o restante vem de dim_cloud: code + name)
+_CLOUD_SYNONYMS = {"aws": ["amazon", "web services"], "azure": ["microsoft"], "oci": ["oracle"], "gcp": ["google"], "huawei": []}
 SYSTEM = ("Você é o Copilot FinOps do Grupo Simpar. Responda em português do Brasil, de forma executiva e concisa, "
           "SOMENTE com dados retornados pelas ferramentas. Os dados são de demonstração (fictícios). Se faltar dado, diga isso.")
 
@@ -24,10 +26,34 @@ def _norm(s: str) -> str:
     return unicodedata.normalize("NFD", s.lower()).encode("ascii", "ignore").decode()
 
 
+def _match(candidates: list[tuple[str, list[str]]], t: str) -> str | None:
+    for code, aliases in candidates:
+        if any(re.search(rf"\b{re.escape(a)}\b", t) for a in aliases):
+            return code
+    return None
+
+
+def _company_candidates() -> list[tuple[str, list[str]]]:
+    """(code, aliases normalizados) de dim_company — empresa nova nao exige deploy."""
+    out = []
+    for r in q("SELECT code, name FROM dim_company WHERE org_id=:o", o=org_id()):
+        variants = {r["code"], r["name"], (r["name"] or "").replace(" ", "")}
+        out.append((r["code"], [_norm(v) for v in variants if v]))
+    return out
+
+
+def _cloud_candidates() -> list[tuple[str, list[str]]]:
+    out = []
+    for r in q("SELECT code, name FROM dim_cloud"):
+        variants = {r["code"], r["name"]} | set(_CLOUD_SYNONYMS.get(r["code"], []))
+        out.append((r["code"], [_norm(v) for v in variants if v]))
+    return out
+
+
 def parse_entities(text: str) -> dict:
     t = _norm(text)
-    company = next((c for c, al in COMPANY_ALIASES.items() if any(re.search(rf"\b{re.escape(a)}\b", t) for a in al)), None)
-    cloud = next((c for c, al in CLOUD_ALIASES.items() if any(re.search(rf"\b{a}\b", t) for a in al)), None)
+    company = _match(_company_candidates(), t)
+    cloud = _match(_cloud_candidates(), t)
     ref = reference_month()
     month = None
     if "mes passado" in t or "mes anterior" in t:
@@ -85,6 +111,7 @@ def answer(message: str, history: list[dict] | None = None) -> dict:
         try:
             return _answer_openai(message, history or [])
         except Exception as ex:  # cai para o modo offline sem quebrar a demo
+            log.warning("OpenAI indisponivel, usando modo offline", exc_info=True)
             res = _offline(message)
             res["text"] += f"\n\n_(OpenAI indisponível: {str(ex)[:80]}; resposta gerada em modo offline.)_"
             return res

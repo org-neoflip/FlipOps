@@ -6,6 +6,7 @@ from .base import CloudConnector
 class AwsConnector(CloudConnector):
     cloud = "aws"
     cost_source = "AWS Cost Explorer (fonte primária)"
+    auth_type = "IAM Role (AssumeRole)"
     fields = [("access_key_id", "Access Key ID", False, "AKIA..."), ("secret_access_key", "Secret Access Key", True, ""),
               ("role_arn", "Role ARN (AssumeRole, opcional)", False, "arn:aws:iam::123456789012:role/finops-readonly"),
               ("tag_key", "Tag de alocação (opcional)", False, "product")]

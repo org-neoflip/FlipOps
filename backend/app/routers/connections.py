@@ -60,7 +60,7 @@ def create(body: ConnectionIn):
     new_id = insert_returning(
         """INSERT INTO cloud_connection (company_id, cloud_code, display_name, auth_type, config, secret_enc, mode, status)
            VALUES (:c,:cl,:n,:a,CAST(:cfg AS jsonb),:s,:m,'pending') RETURNING id""",
-        c=co["id"], cl=body.cloud, n=body.display_name, a=CONNECTORS[body.cloud].cost_source,
+        c=co["id"], cl=body.cloud, n=body.display_name, a=CONNECTORS[body.cloud].auth_type,
         cfg=json.dumps(body.config), s=encrypt(body.secrets) if body.secrets else None, m=body.mode)
     return {"id": new_id}
 

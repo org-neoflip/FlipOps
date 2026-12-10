@@ -1,6 +1,7 @@
 """Regras de mapeamento empresa<->cloud (rateio de custos e escopo de visao)."""
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 
 from ..db import execute, insert_returning, q, q1
 from ..services.common import org_id
@@ -45,7 +46,7 @@ def create_rule(body: RuleIn):
                                    VALUES (:o,:cl,:k,:v,:c) RETURNING id""",
                                 o=org_id(), cl=body.cloud_code, k=body.match_kind,
                                 v=body.match_value.strip(), c=cid)
-    except Exception:
+    except IntegrityError:
         raise HTTPException(409, "Regra duplicada para esta cloud")
     return {"id": rid}
 

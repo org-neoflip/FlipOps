@@ -8,6 +8,7 @@ ARM = "https://management.azure.com"
 class AzureConnector(CloudConnector):
     cloud = "azure"
     cost_source = "Azure Cost Management Query API"
+    auth_type = "Service Principal"
     fields = [("tenant_id", "Tenant ID", False, ""), ("client_id", "Client ID (Service Principal)", False, ""),
               ("client_secret", "Client Secret", True, ""), ("subscription_id", "Subscription ID", False, "")]
 

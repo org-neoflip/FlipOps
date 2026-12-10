@@ -16,6 +16,7 @@ class ConnectorUnavailable(RuntimeError):
 class CloudConnector:
     cloud = ""
     cost_source = ""
+    auth_type = ""
     # campos exibidos no formulario: (chave, rotulo, secreto?, exemplo)
     fields: list[tuple[str, str, bool, str]] = []
 

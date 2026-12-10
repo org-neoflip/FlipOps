@@ -46,15 +46,16 @@ def kpi_block(month: date, company: str | None = None, cloud: str | None = None)
     direct = r["direct"] or 0.0
     months = month_range()
     lc = loaded_costs([m for m in months if m <= month], company)
-    cur_total = sum(v["total"] for (c, m), v in lc.items() if m == month and (not cloud))
-    prev_total = sum(v["total"] for (c, m), v in lc.items() if m == prev and (not cloud))
+    totals = {m: sum(v["total"] for (c, mm), v in lc.items() if mm == m) for m in months}
+    cur_total = totals.get(month, 0.0)
+    prev_total = totals.get(prev, 0.0)
     shared_alloc = sum(v["shared"] for (c, m), v in lc.items() if m == month)
     if cloud:   # filtro por cloud: custo direto da cloud (rateio compartilhado nao e por cloud)
         cur_total = direct
         prev_total = q1(f"SELECT SUM(cost_brl) AS c FROM v_cost WHERE org_id=:o AND month=:p{_cf(company, cloud)}", **p)["c"] or 0
         shared_alloc = 0.0
     year_months = [m for m in months if m.year == month.year and m <= month]
-    ytd = sum(v["total"] for (c, m), v in lc.items() if m in year_months)
+    ytd = sum(totals[m] for m in year_months)
     bud = q1("""SELECT SUM(b.amount_brl) AS a FROM budget b JOIN dim_company co ON co.id=b.company_id
                 WHERE co.org_id=:o AND b.month=:m""" + (" AND co.code=:co" if company else ""), o=oid, m=month, co=company)["a"] or 0
     sav = q1("""SELECT SUM(amount_brl) FILTER (WHERE month=:m) AS mo,
@@ -65,7 +66,7 @@ def kpi_block(month: date, company: str | None = None, cloud: str | None = None)
     pot = q1("""SELECT SUM(savings_monthly_brl) AS s, COUNT(*) AS n FROM v_opportunity
                 WHERE org_id=:o AND status <> 'Capturada'""" + (" AND company_code=:co" if company else "") + (" AND cloud_code=:cl" if cloud else ""),
              o=oid, co=company, cl=cloud)
-    series = [sum(v["total"] for (c, m), v in lc.items() if m == mm) for mm in months if mm <= month]
+    series = [totals[mm] for mm in months if mm <= month]
     fc = forecast(series, 3)[0]["value"] if len(series) >= 3 else None
     return {
         "total_spend": round(cur_total, 2), "direct_spend": round(direct, 2), "shared_allocated": round(shared_alloc, 2),

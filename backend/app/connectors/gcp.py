@@ -32,6 +32,7 @@ def _b64url(b: bytes) -> str:
 class GcpConnector(CloudConnector):
     cloud = "gcp"
     cost_source = "Google Cloud Billing export (BigQuery) + Cloud Asset Inventory"
+    auth_type = "Service Account"
     fields = [
         ("project_id", "ID do projeto GCP", False, "meu-projeto-123"),
         ("billing_table", "Tabela de billing export (opcional)", False, "projeto.dataset.gcp_billing_export_v1_XXXXXX"),

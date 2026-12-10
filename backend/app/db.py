@@ -35,6 +35,8 @@ def execute(sql: str, **params: Any) -> None:
 
 
 def _num(v):
+    # Decimal -> float e proposital: respostas da API sao JSON e os calculos usam float.
+    # Perda de precisao e irrelevante para valores em BRL com 2 casas exibidas.
     from decimal import Decimal
     return float(v) if isinstance(v, Decimal) else v
 

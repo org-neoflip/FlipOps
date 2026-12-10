@@ -42,17 +42,25 @@ def maturity(month: date) -> list[dict]:
             "tagging": pct(r["tagged"] or 0, c), "ownership": pct(r["owner"] or 0, c), "showback": pct(r["showback"] or 0, c),
             "chargeback": pct(r["chargeback"] or 0, c), "standards": pct(r["std"] or 0, c),
             "optimization": min(100.0, (cm["cov"] or 0) / 85 * 100) * 0.6 + (cm["util"] or 0) * 0.4,
-            "waste": max(0.0, 100 - pct(r["waste"] or 0, c) * 8), "forecast": max(0.0, 100 - avg_var * 5),
+            # desperdicio: cada 1% do custo em recursos idle/orphan tira 8 pts (>=12,5% zera a dimensao)
+            "waste": max(0.0, 100 - pct(r["waste"] or 0, c) * 8),
+            # previsibilidade: cada 1 p.p. de variacao media vs. budget tira 5 pts (>=20% zera)
+            "forecast": max(0.0, 100 - avg_var * 5),
         }
         dims = [{"key": k, "name": n, "weight": w, "score": round(raw[k], 1)} for k, n, w in WEIGHTS]
         score = sum(d["score"] * d["weight"] for d in dims) / sum(w for _, _, w in WEIGHTS)
-        out.append({"code": r["code"], "name": r["name"], "score": round(score, 1), "level": level(score), "dimensions": dims})
+        out.append({"code": r["code"], "name": r["name"], "cost": r["c"],
+                    "score": round(score, 1), "level": level(score), "dimensions": dims})
     return sorted(out, key=lambda x: -x["score"])
 
 
 def group_maturity(month: date, per_company: list[dict]) -> dict:
-    weights = {r["code"]: r["c"] for r in q("SELECT company_code AS code, SUM(cost_brl) AS c FROM v_cost WHERE org_id=:o AND month=:m GROUP BY 1",
-                                           o=org_id(), m=month)}
+    """Agrega o score do grupo ponderando as dimensoes pelo custo de cada empresa.
+    Usa o custo ja calculado por maturity(); so consulta o banco se faltar."""
+    weights = {c["code"]: c["cost"] for c in per_company if c.get("cost") is not None}
+    if not weights:
+        weights = {r["code"]: r["c"] for r in q("SELECT company_code AS code, SUM(cost_brl) AS c FROM v_cost WHERE org_id=:o AND month=:m GROUP BY 1",
+                                               o=org_id(), m=month)}
     tot = sum(weights.values()) or 1
     dims = []
     for k, n, w in WEIGHTS:

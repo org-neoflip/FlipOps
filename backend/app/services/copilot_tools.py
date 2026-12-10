@@ -6,9 +6,10 @@ from __future__ import annotations
 from datetime import date
 
 from ..db import q, q1
+from ..seed.catalog import OPP_TYPE_NAME
 from . import kpis as K
 from .common import add_months, brl, brl_compact, month_range, org_id, pct, reference_month
-from .maturity import group_maturity, maturity
+from .maturity import maturity
 
 MONTH_PT = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
 
@@ -62,7 +63,6 @@ def top_opportunities(company=None, cloud=None, limit: int = 5, **_):
                   GROUP BY 1 ORDER BY s DESC LIMIT 1""", **p)
     items = q(f"""SELECT title, opp_type, cloud_code, savings_monthly_brl, effort, term_days, risk FROM v_opportunity
                   WHERE {w} ORDER BY savings_monthly_brl DESC LIMIT :lim""", **p)
-    from ..seed.catalog import OPP_TYPE_NAME
     tot = q1(f"SELECT SUM(savings_monthly_brl) AS s FROM v_opportunity WHERE {w}", **p)["s"] or 0
     if not types:
         return {"text": f"Não há oportunidades abertas para {_who(company)}.", "table": None, "data": {}}
@@ -96,7 +96,6 @@ def group_potential(company=None, **_):
     k = K.kpi_block(reference_month(), company)
     bt = q("""SELECT opp_type, SUM(savings_monthly_brl) AS s FROM v_opportunity WHERE org_id=:o AND status <> 'Capturada'""" +
            (" AND company_code=:co" if company else "") + " GROUP BY 1 ORDER BY 2 DESC LIMIT 5", o=org_id(), co=company)
-    from ..seed.catalog import OPP_TYPE_NAME
     txt = (f"O potencial de saving {_de(company)} é **{brl(k['saving_potential'])}/mês** ({brl(k['saving_potential'] * 12)}/ano), "
            f"equivalente a {k['saving_potential_pct']:.1f}% do gasto mensal. Já foram capturados {brl(k['saving_captured_month'])}/mês "
            f"({brl(k['saving_captured_ytd'])} no ano). Valores simulados; economia só é considerada realizada após validação de Finanças.")
@@ -135,11 +134,15 @@ def top_consumers(company=None, limit: int = 10, **_):
 def maturity_tool(company=None, **_):
     m = reference_month()
     mat = maturity(m)
-    grp = group_maturity(m, mat)
-    sel = next((x for x in mat if x["code"] == company), None) if company else grp
-    rows = [[x["name"], x["score"], x["level"]] for x in ([sel] if sel else mat)]
-    return {"text": f"Score de maturidade FinOps {_de(company)}: **{sel['score']:.0f}/100 ({sel['level']})**." if sel else "Ranking de maturidade por empresa:",
-            "table": {"columns": ["Empresa", "Score", "Nível"], "rows": [[x["name"], x["score"], x["level"]] for x in mat] if not company else rows}, "data": {}}
+    cols = ["Empresa", "Score", "Nível"]
+    if company:
+        sel = next((x for x in mat if x["code"] == company), None)
+        if not sel:
+            return {"text": f"Empresa '{company}' não encontrada.", "table": None, "data": {}}
+        return {"text": f"Score de maturidade FinOps de {_who(company)}: **{sel['score']:.0f}/100 ({sel['level']})**.",
+                "table": {"columns": cols, "rows": [[sel["name"], sel["score"], sel["level"]]]}, "data": sel}
+    return {"text": "Ranking de maturidade por empresa:",
+            "table": {"columns": cols, "rows": [[x["name"], x["score"], x["level"]] for x in mat]}, "data": {}}
 
 
 def coverage(company=None, **_):

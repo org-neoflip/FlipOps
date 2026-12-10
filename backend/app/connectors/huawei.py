@@ -6,6 +6,7 @@ from .base import CloudConnector
 class HuaweiConnector(CloudConnector):
     cloud = "huawei"
     cost_source = "Huawei Cloud BSS (Billing) API"
+    auth_type = "AK/SK"
     fields = [("ak", "Access Key (AK)", False, ""), ("sk", "Secret Key (SK)", True, ""),
               ("domain_id", "Domain ID", False, ""), ("endpoint", "Endpoint BSS", False, "https://bss-intl.myhuaweicloud.com")]
 

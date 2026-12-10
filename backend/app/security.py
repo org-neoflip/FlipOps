@@ -15,11 +15,22 @@ def _key() -> bytes:
     return _KEY_FILE.read_bytes()
 
 
+_fernet: Fernet | None = None
+
+
+def _cipher() -> Fernet:
+    """Instancia unica: ler o arquivo de chave e criar o Fernet a cada chamada era desperdicio."""
+    global _fernet
+    if _fernet is None:
+        _fernet = Fernet(_key())
+    return _fernet
+
+
 def encrypt(payload: dict) -> str:
-    return Fernet(_key()).encrypt(json.dumps(payload).encode()).decode()
+    return _cipher().encrypt(json.dumps(payload).encode()).decode()
 
 
 def decrypt(token: str | None) -> dict:
     if not token:
         return {}
-    return json.loads(Fernet(_key()).decrypt(token.encode()).decode())
+    return json.loads(_cipher().decrypt(token.encode()).decode())

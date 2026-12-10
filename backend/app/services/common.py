@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextvars
 import math
+import time
 from datetime import date
 
 from ..config import settings
@@ -11,8 +12,21 @@ from ..db import q, scalar
 # Org ativa por request (header X-Org-Code). Permite alternar entre dados reais
 # e o tenant de demonstracao sem misturar bases.
 _ORG_CTX: contextvars.ContextVar[str | None] = contextvars.ContextVar("flipops_org", default=None)
-_org_id_cache: dict[str, int] = {}
-_org_exists: dict[str, bool] = {}
+# caches curtos (60s): orgs podem ser criadas em runtime sem exigir restart
+_CACHE_TTL = 60.0
+_org_id_cache: dict[str, tuple[int, float]] = {}
+_org_exists: dict[str, tuple[bool, float]] = {}
+
+
+def _cache_get(cache: dict, key: str):
+    hit = cache.get(key)
+    if hit is not None and time.monotonic() - hit[1] < _CACHE_TTL:
+        return hit[0]
+    return None
+
+
+def _cache_set(cache: dict, key: str, value) -> None:
+    cache[key] = (value, time.monotonic())
 
 
 def set_org_code(code: str | None):
@@ -28,19 +42,22 @@ def org_code() -> str:
 
 
 def org_exists(code: str) -> bool:
-    if code not in _org_exists:
-        _org_exists[code] = scalar("SELECT 1 FROM org WHERE code=:c", c=code) is not None
-    return _org_exists[code]
+    v = _cache_get(_org_exists, code)
+    if v is None:
+        v = scalar("SELECT 1 FROM org WHERE code=:c", c=code) is not None
+        _cache_set(_org_exists, code, v)
+    return v
 
 
 def org_id() -> int:
     code = org_code()
-    if code not in _org_id_cache:
+    v = _cache_get(_org_id_cache, code)
+    if v is None:
         v = scalar("SELECT id FROM org WHERE code = :c", c=code)
         if v is None:
             raise RuntimeError(f"Organização '{code}' não encontrada.")
-        _org_id_cache[code] = v
-    return _org_id_cache[code]
+        _cache_set(_org_id_cache, code, v)
+    return v
 
 
 def add_months(d: date, n: int) -> date:
@@ -65,10 +82,14 @@ def month_range() -> list[date]:
     return [add_months(ref, -11 + i) for i in range(12)]
 
 
+def _fmt_num(v: float, decimals: int) -> str:
+    """Formato BR: 1.234,56 (milhar com ponto, decimal com virgula)."""
+    return f"{v:,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def brl(v: float | None, decimals: int = 0) -> str:
     v = v or 0.0
-    s = f"{abs(v):,.{decimals}f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return ("-" if v < 0 else "") + "R$ " + s
+    return ("-" if v < 0 else "") + "R$ " + _fmt_num(abs(v), decimals)
 
 
 def brl_compact(v: float | None) -> str:
@@ -76,10 +97,10 @@ def brl_compact(v: float | None) -> str:
     a = abs(v)
     sign = "-" if v < 0 else ""
     if a >= 1e6:
-        return f"{sign}R$ {a / 1e6:,.2f} mi".replace(",", "X").replace(".", ",").replace("X", ".")
+        return f"{sign}R$ {_fmt_num(a / 1e6, 2)} mi"
     if a >= 1e3:
-        return f"{sign}R$ {a / 1e3:,.0f} mil".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{sign}R$ {a:,.0f}"
+        return f"{sign}R$ {_fmt_num(a / 1e3, 0)} mil"
+    return f"{sign}R$ {_fmt_num(a, 0)}"
 
 
 def pct(a: float, b: float) -> float:
