@@ -2,9 +2,14 @@ import { createContext, useContext, useEffect, useState } from 'react'
 
 const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, '')
 
+export const ORG_KEY = 'flipops_org'
+export const currentOrg = () => localStorage.getItem(ORG_KEY) || ''
+export const setOrg = (code: string) => { localStorage.setItem(ORG_KEY, code); window.location.reload() }
+
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const apiUrl = url.startsWith('/api/') ? `${BASE_PATH}${url}` : url
-  const r = await fetch(apiUrl, { headers: { 'Content-Type': 'application/json' }, ...init })
+  const org = currentOrg()
+  const r = await fetch(apiUrl, { headers: { 'Content-Type': 'application/json', ...(org ? { 'X-Org-Code': org } : {}) }, ...init })
   if (!r.ok) {
     let msg = r.statusText
     try { msg = (await r.json()).detail || msg } catch { /* ignore */ }
@@ -38,7 +43,8 @@ export const qs = (o: Record<string, any>) => {
 }
 
 export type Meta = {
-  org: { code: string; name: string }
+  org: { code: string; name: string; is_demo?: boolean }
+  demo_mode?: boolean
   reference_month: string
   months: string[]
   companies: { code: string; name: string; segment: string; color: string }[]

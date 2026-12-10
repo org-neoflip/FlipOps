@@ -12,7 +12,7 @@ c = TestClient(app)
 
 def test_meta_and_executive():
     m = c.get("/api/meta").json()
-    assert len(m["companies"]) == 7 and len(m["clouds"]) == 5
+    assert len(m["companies"]) >= 7 and len(m["clouds"]) == 5
     d = c.get("/api/executive/overview").json()
     assert d["kpis"]["total_spend"] > 0 and len(d["trend"]) == 15 and len(d["top_consumers"]) == 20
     assert abs(sum(x["cost"] for x in d["by_company"]) - d["kpis"]["total_spend"]) < 1

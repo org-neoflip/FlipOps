@@ -1,18 +1,41 @@
-import { ReactNode } from 'react'
-import { Box, Card, Chip, CircularProgress, Alert, Typography, LinearProgress, Stack } from '@mui/material'
+import { ReactNode, useState } from 'react'
+import { Box, Card, Chip, CircularProgress, Alert, Typography, LinearProgress, Stack, Tooltip, IconButton, Popover } from '@mui/material'
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward'
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward'
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined'
 import { C } from '../theme'
 import { CLOUD_COLOR, CLOUD_NAME } from '../format'
+import { useMeta } from '../api'
 
 export const Loading = ({ error }: { error?: string | null }) =>
   error ? <Alert severity="error" sx={{ m: 2 }}>{error}</Alert> :
     <Box sx={{ display: 'grid', placeItems: 'center', height: 240 }}><CircularProgress size={28} /></Box>
 
-export const PageHeader = ({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) => (
+// Botao "i" que abre um popover explicando para que serve o item. Idêntico ao NeoFlip-Hub.
+export const InfoHint = ({ title, children }: { title?: string; children: ReactNode }) => {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null)
+  return (<>
+    <IconButton size="small" aria-label={title ? `Ajuda: ${title}` : 'Ajuda'} onClick={(e) => setAnchor(e.currentTarget)}
+      sx={{ color: C.slate, p: 0.25, '&:hover': { color: C.indigo } }}>
+      <InfoOutlinedIcon sx={{ fontSize: 18 }} />
+    </IconButton>
+    <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+      slotProps={{ paper: { sx: { maxWidth: 400, borderRadius: 2 } } }}>
+      <Box sx={{ p: 2 }}>
+        {title && <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>{title}</Typography>}
+        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line', lineHeight: 1.55 }}>{children}</Typography>
+      </Box>
+    </Popover>
+  </>)
+}
+
+export const PageHeader = ({ title, subtitle, actions, help }: { title: string; subtitle?: string; actions?: ReactNode; help?: ReactNode }) => (
   <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', mb: 2.5, gap: 2, flexWrap: 'wrap' }}>
-    <Box>
-      <Typography variant="h5">{title}</Typography>
+    <Box sx={{ minWidth: 0 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+        <Typography variant="h5" component="h1">{title}</Typography>
+        {help && (typeof help === 'string' ? <InfoHint>{help}</InfoHint> : help)}
+      </Box>
       {subtitle && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>{subtitle}</Typography>}
     </Box>
     <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>{actions}</Stack>
@@ -81,8 +104,10 @@ export const Bar = ({ value, color = C.indigo, label }: { value: number; color?:
   </Box>
 )
 
-export const DemoChip = () => (
-  <Chip size="small" label="DADOS SIMULADOS" sx={{ bgcolor: '#FEF3DC', color: '#B45309', fontWeight: 700, fontSize: 10, letterSpacing: '0.06em' }} />
-)
+export const DemoChip = () => {
+  const meta = useMeta()
+  if (!meta?.demo_mode) return null
+  return <Chip size="small" label="DADOS SIMULADOS" sx={{ bgcolor: '#FEF3DC', color: '#B45309', fontWeight: 700, fontSize: 10, letterSpacing: '0.06em' }} />
+}
 
 export const ttStyle = { borderRadius: 10, border: `1px solid ${C.line}`, boxShadow: '0 6px 24px rgba(16,24,40,.08)', fontSize: 12 }

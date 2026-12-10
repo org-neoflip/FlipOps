@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Route, Routes, Navigate, useLocation } from 'react-router-dom'
-import { Box, Chip, List, ListItemButton, ListItemIcon, ListItemText, Typography, Tooltip } from '@mui/material'
+import { Box, Chip, FormControl, List, ListItemButton, ListItemIcon, ListItemText, MenuItem, Select, Tooltip, Typography } from '@mui/material'
 import DashboardIcon from '@mui/icons-material/SpaceDashboardOutlined'
 import BusinessIcon from '@mui/icons-material/BusinessOutlined'
 import AccountTreeIcon from '@mui/icons-material/AccountTreeOutlined'
@@ -9,7 +9,7 @@ import GavelIcon from '@mui/icons-material/GavelOutlined'
 import Inventory2Icon from '@mui/icons-material/Inventory2Outlined'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined'
 import CableIcon from '@mui/icons-material/CableOutlined'
-import { api, Meta, MetaCtx } from './api'
+import { api, currentOrg, Meta, MetaCtx, setOrg } from './api'
 import { mlong } from './format'
 import { C } from './theme'
 import { DemoChip, Loading } from './components/ui'
@@ -31,14 +31,18 @@ const NAV = [
   { to: '/governanca', label: 'Governança', icon: <GavelIcon /> },
   { to: '/inventario', label: 'Inventário Multicloud', icon: <Inventory2Icon /> },
   { to: '/copilot', label: 'IA FinOps Copilot', icon: <AutoAwesomeIcon /> },
-  { to: '/conexoes', label: 'Conexões e ETL', icon: <CableIcon /> },
+  { to: '/conexoes', label: 'Configurações', icon: <CableIcon /> },
 ]
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
+  const [orgs, setOrgs] = useState<{ code: string; name: string; is_demo: boolean }[]>([])
   const [err, setErr] = useState<string | null>(null)
   const loc = useLocation()
-  useEffect(() => { api<Meta>('/api/meta').then(setMeta).catch((e) => setErr(String(e.message))) }, [])
+  useEffect(() => {
+    api<Meta>('/api/meta').then(setMeta).catch((e) => setErr(String(e.message)))
+    api<any[]>('/api/orgs').then(setOrgs).catch(() => {})
+  }, [])
   if (!meta) return <Loading error={err ? `Não foi possível carregar a API: ${err}. Verifique se o backend está em execução.` : null} />
   const title = NAV.find((n) => loc.pathname.startsWith(n.to))?.label ?? ''
   return (
@@ -73,6 +77,14 @@ export default function App() {
           <Box component="header" sx={{ height: 56, px: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: '#fff', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
             <Typography sx={{ fontWeight: 600, color: C.slate, fontSize: 14 }}>{title}</Typography>
             <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center' }}>
+              {orgs.length > 1 && (
+                <FormControl size="small">
+                  <Select value={currentOrg() || meta.org.code} onChange={(e) => setOrg(e.target.value)}
+                    sx={{ fontSize: 12, height: 30, bgcolor: meta.demo_mode ? '#FFFBEB' : '#fff' }}>
+                    {orgs.map((o) => <MenuItem key={o.code} value={o.code} sx={{ fontSize: 13 }}>{o.name}{o.is_demo ? ' (demo)' : ''}</MenuItem>)}
+                  </Select>
+                </FormControl>
+              )}
               <DemoChip />
               <Tooltip title="Mês fechado de referência dos dados"><Chip size="small" variant="outlined" label={`Referência: ${mlong(meta.reference_month)}`} /></Tooltip>
               <Chip size="small" variant="outlined" label="BRL" />

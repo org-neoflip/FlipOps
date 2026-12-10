@@ -56,14 +56,17 @@ def _weighted(rnd: random.Random, pairs):
     return pairs[-1][0]
 
 
-def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True) -> dict:
+def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True,
+                  org_code: str = "simpar", org_name: str = "Grupo Simpar",
+                  is_demo: bool = False, id_offset: int = 0, reset: bool = True) -> dict:
     ref = ref or default_ref()
     rnd = random.Random(seed)
     months = [add_months(ref, -11 + i) for i in range(12)]
     budget_months = [add_months(ref, -11 + i) for i in range(15)]
     log = print if verbose else (lambda *a, **k: None)
 
-    reset_schema()
+    if reset:
+        reset_schema()
     raw = engine.raw_connection()
     cur = raw.cursor()
 
@@ -75,12 +78,14 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
                 cp.write_row(r)
 
     # ---- org, clouds, companies
-    cur.execute("INSERT INTO org (code, name) VALUES ('simpar','Grupo Simpar') RETURNING id")
+    cur.execute("INSERT INTO org (code, name, is_demo) VALUES (%s,%s,%s) RETURNING id",
+                (org_code, org_name, is_demo))
     org_id = cur.fetchone()[0]
-    copy("dim_cloud", ["code", "name", "color", "cost_source"], CLOUDS)
+    if reset:
+        copy("dim_cloud", ["code", "name", "color", "cost_source"], CLOUDS)
     comp = {}
     for i, c in enumerate(COMPANIES, start=1):
-        comp[c[0]] = dict(id=i, code=c[0], name=c[1], seg=c[2], color=c[3], share=c[4], growth=c[5], bias=c[6],
+        comp[c[0]] = dict(id=i + id_offset, code=c[0], name=c[1], seg=c[2], color=c[3], share=c[4], growth=c[5], bias=c[6],
                           cov=c[7], mix=c[8])
     copy("dim_company", ["id", "org_id", "code", "name", "segment", "color"],
          [(v["id"], org_id, v["code"], v["name"], v["seg"], v["color"]) for v in comp.values()])
@@ -95,7 +100,7 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
          [(org_id, k, r, a, d) for k, r, a, d in pol])
 
     # ---- accounts
-    accounts, acc_rows, acc_id = {}, [], 0
+    accounts, acc_rows, acc_id = {}, [], id_offset
     for c in comp.values():
         for cloud in c["mix"]:
             lst = []
@@ -119,7 +124,7 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
     # ---- products, applications, cost centers
     prod_rows, app_rows, cc_rows = [], [], []
     apps = {}          # company -> list of dict(app_id, product_id, weight, cc_id, owner, code)
-    pid = aid = ccid = 0
+    pid = aid = ccid = id_offset
     for c in comp.values():
         ccs = []
         for code, nm in COST_CENTERS[: 4 + rnd.randint(0, 2)]:
@@ -142,7 +147,7 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
     # ---- resources (pass 1: atributos e custo base)
     direct_total = TOTAL_REF_MONTH * (1 - SHARED_SHARE_OF_TOTAL)
     res = []
-    rid = 0
+    rid = id_offset
     for c in comp.values():
         for cloud, cshare in c["mix"].items():
             ctarget = direct_total * c["share"] * cshare
@@ -352,19 +357,21 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
     direct_snapshot = {code: list(v) for code, v in monthly_actual.items()}   # custo direto por empresa/mes
     shared_total = TOTAL_REF_MONTH * SHARED_SHARE_OF_TOTAL
     for i, (code, name, desc, share) in enumerate(SHARED_POOLS, start=1):
-        pool_rows.append((i, comp["simpar"]["id"], code, name, None, desc))
+        pool_id = i + id_offset
+        pool_rows.append((pool_id, comp["simpar"]["id"], code, name, None, desc))
         for k in range(12):
             v = shared_total * share * (1.008 ** (k - 11)) * rnd.lognormvariate(0, 0.02)
-            pcost_rows.append((i, months[k], round(v, 2)))
+            pcost_rows.append((pool_id, months[k], round(v, 2)))
             dsum = sum(direct_snapshot[cc][k] for cc in comp)
             for cc in comp:                       # budget considera o custo com rateio proporcional
                 monthly_actual[cc][k] += v * direct_snapshot[cc][k] / dsum
     copy("shared_pool", ["id", "company_id", "code", "name", "cloud_code", "description"], pool_rows)
     copy("shared_cost_monthly", ["pool_id", "month", "cost_brl"], pcost_rows)
-    rules = [(1, "proportional", "{}"), (2, "even", "{}"), (3, "proportional", "{}"),
-             (4, "fixed", json.dumps({"simpar": 0.20, "movida": 0.25, "jsl": 0.20, "vamos": 0.12, "automob": 0.07,
-                                      "csinfra": 0.08, "csbrasil": 0.08})),
-             (5, "proportional", "{}")]
+    rules = [(id_offset + j, m, w) for j, (m, w) in enumerate([
+        ("proportional", "{}"), ("even", "{}"), ("proportional", "{}"),
+        ("fixed", json.dumps({"simpar": 0.20, "movida": 0.25, "jsl": 0.20, "vamos": 0.12, "automob": 0.07,
+                              "csinfra": 0.08, "csbrasil": 0.08})),
+        ("proportional", "{}")], start=1)]
     copy("allocation_rule", ["pool_id", "method", "weights"], rules)
 
     # ---- budget (plano com crescimento uniforme; vies por empresa)
@@ -377,7 +384,7 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
 
     # ---- compromissos (SP/RI/CUD...) e cobertura
     commit_rows, cov = [], {}
-    cid = 0
+    cid = id_offset
     for c in comp.values():
         for cloud in c["mix"]:
             rs = [r for r in res if r["company"] == c["code"] and r["cloud"] == cloud and r["cat"] in ("compute", "db")
@@ -430,16 +437,16 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
     now = datetime.now(timezone.utc)
     opp_rows, cap_rows = [], []
     for i, o in enumerate(opps, start=1):
-        o["id"] = i
+        o["id"] = i + id_offset
         score = 100 * (0.5 * min(1.0, o["sav"] / s95) + 0.25 * (1 - (EFFORT_I[o["effort"]] - 1) / 2)
                        + 0.15 * (1 - (EFFORT_I[o["risk"]] - 1) / 2) + 0.10 * (1 - min(o["term"], 180) / 180))
         cmonth = months[o["captured_k"]] if o["captured_k"] is not None else None
-        opp_rows.append((i, o["company_id"], o["cloud"], o["account_id"], o["rid"], o["typ"], o["title"], o["desc"],
+        opp_rows.append((o["id"], o["company_id"], o["cloud"], o["account_id"], o["rid"], o["typ"], o["title"], o["desc"],
                          round(o["cost"], 2), round(o["sav"], 2), round(o["pct"], 2), o["effort"], o["term"], o["risk"],
                          round(score, 2), o["status"], o["owner"], cmonth, now))
         if cmonth:
             for k in range(o["captured_k"], 12):
-                cap_rows.append((months[k], i, o["company_id"], o["cloud"], o["typ"], round(o["sav"], 2)))
+                cap_rows.append((months[k], o["id"], o["company_id"], o["cloud"], o["typ"], round(o["sav"], 2)))
     copy("opportunity", ["id", "company_id", "cloud_code", "account_id", "resource_id", "opp_type", "title",
                          "description", "current_cost_brl", "savings_monthly_brl", "savings_pct", "effort", "term_days",
                          "risk", "priority_score", "status", "owner", "captured_month", "created_at"], opp_rows)
@@ -447,7 +454,7 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
     copy("savings_captured", ["month", "opportunity_id", "company_id", "cloud_code", "opp_type", "amount_brl"], cap_rows)
 
     # ---- conexoes (modo demo) e execucoes de ETL
-    conn_rows, etl_rows, n = [], [], 0
+    conn_rows, etl_rows, n = [], [], id_offset
     for c in comp.values():
         for cloud in c["mix"]:
             n += 1
@@ -468,6 +475,11 @@ def seed_database(ref: date | None = None, seed: int = 42, verbose: bool = True)
     cur.execute("SELECT setval(pg_get_serial_sequence('cloud_connection','id'), (SELECT max(id) FROM cloud_connection))")
     copy("etl_run", ["connection_id", "started_at", "finished_at", "status", "rows_cost", "rows_resources", "rows_recs",
                      "message"], etl_rows)
+
+    # sequences dessincronizadas pelo COPY com ids explicitos: realinha todas
+    for t in ("dim_company", "cloud_account", "dim_product", "dim_application", "dim_cost_center",
+              "shared_pool", "commitment", "tag_policy"):
+        cur.execute(f"SELECT setval(pg_get_serial_sequence('{t}','id'), (SELECT max(id) FROM {t}))")
 
     raw.commit()
     raw.close()

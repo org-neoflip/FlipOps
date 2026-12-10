@@ -18,12 +18,13 @@ export default function Inventory() {
   const [search, setSearch] = useState('')
   const [tagged, setTagged] = useState<string>('')
   const [idle, setIdle] = useState(false)
+  const [cost, setCost] = useState(false)
   const [sort, setSort] = useState('cost')
   const [dir, setDir] = useState('desc')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(25)
   const facets = useApi<any>('/api/inventory/facets')
-  const params = { ...f, q: search, tagged: tagged === '' ? undefined : tagged, idle: idle ? true : undefined, sort, dir, page: page + 1, page_size: size }
+  const params = { ...f, q: search, tagged: tagged === '' ? undefined : tagged, idle: idle ? true : undefined, cost: cost ? 'with' : undefined, sort, dir, page: page + 1, page_size: size }
   const { data, error } = useApi<any>(`/api/inventory${qs(params)}`, [JSON.stringify(params)])
   const set = (k: string) => (v: string) => { setF((o: any) => ({ ...o, [k]: v })); setPage(0) }
   const th = (k: string, label: string, right = false) => (
@@ -45,8 +46,11 @@ export default function Inventory() {
             <F label="Produto" value={f.product} set={set('product')} items={fa.product.filter((x: any) => x.value)} />
           </>}
           <Select size="small" displayEmpty value={tagged} onChange={(e) => { setTagged(e.target.value); setPage(0) }} sx={{ minWidth: 150 }}><MenuItem value="">Tags: todos</MenuItem><MenuItem value="true">Tags completas</MenuItem><MenuItem value="false">Tags incompletas</MenuItem></Select>
-          <FormControlLabel control={<Switch size="small" checked={idle} onChange={(e) => { setIdle(e.target.checked); setPage(0) }} />} label={<Typography variant="body2">Somente ociosos/órfãos</Typography>} />
-          <Button size="small" onClick={() => { setF({ company: '', cloud: '', service: '', region: '', environment: '', owner: '', product: '' }); setSearch(''); setTagged(''); setIdle(false); setPage(0) }}>Limpar</Button>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <FormControlLabel sx={{ m: 0 }} control={<Switch size="small" checked={cost} onChange={(e) => { setCost(e.target.checked); setPage(0) }} />} label={<Typography variant="body2">Somente com custo</Typography>} />
+            <FormControlLabel sx={{ m: 0 }} control={<Switch size="small" checked={idle} onChange={(e) => { setIdle(e.target.checked); setPage(0) }} />} label={<Typography variant="body2">Somente ociosos/órfãos</Typography>} />
+          </Box>
+          <Button size="small" onClick={() => { setF({ company: '', cloud: '', service: '', region: '', environment: '', owner: '', product: '' }); setSearch(''); setTagged(''); setIdle(false); setCost(false); setPage(0) }}>Limpar</Button>
         </Box>
       </Panel>
       {!data ? <Loading error={error} /> : (<>

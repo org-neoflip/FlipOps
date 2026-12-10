@@ -10,12 +10,18 @@ def health():
     return {"status": "ok"}
 
 
+@router.get("/orgs")
+def orgs():
+    return q("SELECT code, name, is_demo FROM org ORDER BY is_demo, id")
+
+
 @router.get("/meta")
 def meta():
     ref = reference_month()
+    org = q("SELECT code, name, is_demo FROM org WHERE id=:o", o=org_id())[0]
     return {
-        "org": q("SELECT code, name FROM org WHERE id=:o", o=org_id())[0],
-        "demo_mode": True,
+        "org": org,
+        "demo_mode": bool(org.get("is_demo")),
         "reference_month": ref.isoformat(),
         "months": [m.isoformat() for m in month_range()],
         "forecast_months": [add_months(ref, i).isoformat() for i in (1, 2, 3)],

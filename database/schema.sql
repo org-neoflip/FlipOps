@@ -214,5 +214,28 @@ CREATE TABLE etl_run (
     rows_cost      int DEFAULT 0,
     rows_resources int DEFAULT 0,
     rows_recs      int DEFAULT 0,
-    message        text
+    message        text,
+    stats          jsonb
 );
+
+-- Regras de rateio: atribuem recursos/custos de uma cloud a uma empresa do tenant.
+-- match_kind: 'account' (external_id/nome da conta), 'compartment' (OCID OCI),
+-- 'tag' ("Chave=Valor" contra tags/labels do recurso ou do compartment).
+CREATE TABLE IF NOT EXISTS company_map_rule (
+    id          serial PRIMARY KEY,
+    org_id      int  NOT NULL REFERENCES org(id),
+    cloud_code  text NOT NULL REFERENCES dim_cloud(code),
+    match_kind  text NOT NULL CHECK (match_kind IN ('account','compartment','tag')),
+    match_value text NOT NULL,
+    company_id  int  NOT NULL REFERENCES dim_company(id),
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (org_id, cloud_code, match_kind, match_value)
+);
+
+-- Chave estavel do recurso na nuvem, para upsert idempotente do ETL.
+ALTER TABLE resource ADD COLUMN IF NOT EXISTS external_id text;
+CREATE UNIQUE INDEX IF NOT EXISTS ux_resource_account_ext
+    ON resource(account_id, external_id) WHERE external_id IS NOT NULL;
+
+-- Marca tenants de demonstracao (dados ficticios) para o seletor de modo na UI.
+ALTER TABLE org ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;

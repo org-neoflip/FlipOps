@@ -28,7 +28,8 @@ class CloudConnector:
     def fetch_costs(self, start: date, end: date) -> list[dict]:
         raise NotImplementedError
 
-    def fetch_resources(self) -> list[dict]:
+    def fetch_resources(self, on_progress=None) -> list[dict]:
+        """on_progress(done, total, collected) opcional — usado pelo ETL p/ barra de progresso."""
         return []
 
     def fetch_recommendations(self) -> list[dict]:

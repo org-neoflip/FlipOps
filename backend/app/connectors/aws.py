@@ -52,7 +52,7 @@ class AwsConnector(CloudConnector):
             if not token:
                 return out
 
-    def fetch_resources(self):
+    def fetch_resources(self, on_progress=None):
         s, out = self._session(), []
         for page in s.client("resourcegroupstaggingapi").get_paginator("get_resources").paginate():
             for m in page["ResourceTagMappingList"]:

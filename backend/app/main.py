@@ -10,13 +10,25 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
 from .config import ROOT, settings
-from .routers import (company, connections, copilot, executive, governance, inventory, meta, opportunities,
-                      showback)
+from .routers import (company, connections, copilot, executive, governance, inventory, mapping, meta,
+                      opportunities, showback)
+from .services.common import org_exists, reset_org_code, set_org_code
 
 app = FastAPI(title="FlipOps", version="1.0.0",
               description="API de FinOps multi-cloud do Grupo Simpar (modo demonstração com dados fictícios).")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def org_context(request: Request, call_next):
+    """Tenant ativo via header X-Org-Code (ex.: alternar entre dados reais e demo)."""
+    code = (request.headers.get("x-org-code") or "").strip().lower()
+    token = set_org_code(code if code and org_exists(code) else None)
+    try:
+        return await call_next(request)
+    finally:
+        reset_org_code(token)
 
 
 @app.middleware("http")
@@ -47,7 +59,7 @@ async def require_basic_auth(request: Request, call_next):
     return await call_next(request)
 
 
-for r in (meta, executive, company, showback, opportunities, governance, inventory, copilot, connections):
+for r in (meta, executive, company, showback, opportunities, governance, inventory, copilot, connections, mapping):
     app.include_router(r.router)
 
 # Em producao local (um unico processo) o FastAPI serve o frontend compilado.

@@ -46,7 +46,7 @@ class AzureConnector(CloudConnector):
                         "cost": float(d["Cost"]), "currency": d.get("Currency", "BRL"), "tags": {}})
         return out
 
-    def fetch_resources(self):
+    def fetch_resources(self, on_progress=None):
         sub, out = self.cfg["subscription_id"], []
         d = self._get(f"/subscriptions/{sub}/resources", **{"api-version": "2021-04-01"})
         for x in d.get("value", []):

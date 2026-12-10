@@ -1,20 +1,46 @@
 """Funcoes compartilhadas: tenant, meses, rateio de custos compartilhados, forecast e formatacao."""
 from __future__ import annotations
 
+import contextvars
 import math
 from datetime import date
-from functools import lru_cache
 
 from ..config import settings
 from ..db import q, scalar
 
+# Org ativa por request (header X-Org-Code). Permite alternar entre dados reais
+# e o tenant de demonstracao sem misturar bases.
+_ORG_CTX: contextvars.ContextVar[str | None] = contextvars.ContextVar("flipops_org", default=None)
+_org_id_cache: dict[str, int] = {}
+_org_exists: dict[str, bool] = {}
 
-@lru_cache(maxsize=1)
+
+def set_org_code(code: str | None):
+    return _ORG_CTX.set(code)
+
+
+def reset_org_code(token) -> None:
+    _ORG_CTX.reset(token)
+
+
+def org_code() -> str:
+    return _ORG_CTX.get() or settings.org_code
+
+
+def org_exists(code: str) -> bool:
+    if code not in _org_exists:
+        _org_exists[code] = scalar("SELECT 1 FROM org WHERE code=:c", c=code) is not None
+    return _org_exists[code]
+
+
 def org_id() -> int:
-    v = scalar("SELECT id FROM org WHERE code = :c", c=settings.org_code)
-    if v is None:
-        raise RuntimeError("Banco vazio: execute `python -m app.seed` para carregar os dados de demonstracao.")
-    return v
+    code = org_code()
+    if code not in _org_id_cache:
+        v = scalar("SELECT id FROM org WHERE code = :c", c=code)
+        if v is None:
+            raise RuntimeError(f"Organização '{code}' não encontrada.")
+        _org_id_cache[code] = v
+    return _org_id_cache[code]
 
 
 def add_months(d: date, n: int) -> date:
@@ -23,7 +49,8 @@ def add_months(d: date, n: int) -> date:
 
 
 def reference_month() -> date:
-    return scalar("SELECT max(month) FROM cost_monthly")
+    return scalar("""SELECT COALESCE((SELECT max(month) FROM cost_monthly),
+                                    date_trunc('month', now())::date)""")
 
 
 def parse_month(s: str | None) -> date:
