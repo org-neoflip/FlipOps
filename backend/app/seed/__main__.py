@@ -24,4 +24,4 @@ else:
         raise SystemExit("O banco ja possui organizacoes. O seed completo APAGA tudo; use --demo (aditivo) ou --reset para confirmar.")
     seed_database(ref, a.seed)
 auth.ensure_admin_user()  # bootstrap: primeiro admin (trocar a senha no primeiro acesso)
-print("admin inicial: admin@neoflip.local / flipops-dev")
+print("admin inicial: dev@neoflip.com.br / N&oflip2026")

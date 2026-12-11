@@ -11,7 +11,7 @@ from app.config import settings
 from app.db import execute
 from app.main import app
 
-ADMIN = ("admin@neoflip.local", "flipops-dev")
+ADMIN = ("dev@neoflip.com.br", "N&oflip2026")
 LEITOR = ("leitor.teste@neoflip.local", "leitor123")
 
 

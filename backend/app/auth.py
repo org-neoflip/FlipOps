@@ -103,7 +103,7 @@ def purge_expired() -> None:
     execute("DELETE FROM app_session WHERE expires_at < now()")
 
 
-def ensure_admin_user(email: str = "admin@neoflip.local", password: str = "flipops-dev",
+def ensure_admin_user(email: str = "dev@neoflip.com.br", password: str = "N&oflip2026",
                       name: str = "Administrador") -> None:
     """Bootstrap: cria o primeiro admin se a tabela estiver vazia. Trocar a senha no primeiro acesso."""
     if q1("SELECT count(*) AS n FROM app_user")["n"]:
