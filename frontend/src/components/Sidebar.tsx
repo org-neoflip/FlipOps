@@ -2,12 +2,10 @@ import { ReactNode, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Box, IconButton, List, ListItemButton, ListItemIcon, Tooltip, Typography } from '@mui/material'
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
-import LogoutIcon from '@mui/icons-material/LogoutOutlined'
+import ProfileMenu from './ProfileMenu'
 
 export type NavItem = { to: string; label: string; sub: string; icon: ReactNode }
 export type SideUser = { name: string; email: string; role: string } | null
-
-const ROLE_PT: Record<string, string> = { admin: 'Admin', editor: 'Editor', leitor: 'Leitor' }
 
 const KEY = 'flipops.sidebar.collapsed'
 const W_OPEN = 272
@@ -52,18 +50,8 @@ export function Sidebar({ items, user, onLogout }: { items: NavItem[]; user: Sid
           </Tooltip>
         ))}
       </List>
-      <Box sx={{ p: 1.5, borderTop: '1px solid rgba(129,140,248,.14)', display: 'flex', alignItems: 'center', gap: 1.25, justifyContent: mini ? 'center' : 'flex-start', flexDirection: mini ? 'column' : 'row' }}>
-        <Tooltip title={user?.name ?? ''}>
-          <Box sx={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 14, flexShrink: 0,
-            background: 'linear-gradient(135deg,#6366F1,#10B981)' }}>{(user?.name ?? '?').slice(0, 1).toUpperCase()}</Box>
-        </Tooltip>
-        {!mini && (
-          <Box sx={{ minWidth: 0 }}>
-            <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{user?.name ?? '—'}</Typography>
-            <Typography noWrap sx={{ fontSize: 11, color: '#667085' }}>{user ? `${ROLE_PT[user.role] ?? user.role} · ${user.email}` : ''}</Typography>
-          </Box>
-        )}
-        <Tooltip title="Sair"><IconButton onClick={onLogout} aria-label="Sair" size="small" sx={{ color: '#9AA3B8', ml: mini ? 0 : 'auto' }}><LogoutIcon fontSize="small" /></IconButton></Tooltip>
+      <Box sx={{ borderTop: '1px solid rgba(129,140,248,.14)', p: mini ? 1 : 1.5 }}>
+        <ProfileMenu collapsed={mini} user={user} onLogout={onLogout} />
       </Box>
     </Box>
   )

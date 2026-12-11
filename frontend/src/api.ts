@@ -4,7 +4,8 @@ const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, '')
 
 export const ORG_KEY = 'flipops_org'
 export const currentOrg = () => localStorage.getItem(ORG_KEY) || ''
-export const setOrg = (code: string) => { localStorage.setItem(ORG_KEY, code); window.location.reload() }
+export const rememberOrg = (code: string) => localStorage.setItem(ORG_KEY, code)
+export const setOrg = (code: string) => { rememberOrg(code); window.location.reload() }
 
 // Sessão autenticada por cookie (HttpOnly) + CSRF por header; o usuário/perfil vem do banco.
 const AUTH_KEY = 'flipops_auth'
@@ -16,7 +17,25 @@ export const setCsrf = (t: string) => sessionStorage.setItem(CSRF_KEY, t)
 export const clearAuth = () => { sessionStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(CSRF_KEY) }
 export const AUTH_EVENT = 'flipops:unauthorized'
 
-export interface SessionUser { id: number; email: string; name: string; role: 'admin' | 'editor' | 'leitor' }
+export class ApiError extends Error {
+  status: number
+  data?: unknown
+  constructor(status: number, message: string, data?: unknown) {
+    super(message)
+    this.status = status
+    this.data = data
+  }
+}
+
+export interface SessionUser {
+  id: number
+  org_id?: number
+  org_code?: string
+  org_name?: string
+  email: string
+  name: string
+  role: 'admin' | 'editor' | 'leitor'
+}
 export const SessionCtx = createContext<SessionUser | null>(null)
 export const useSession = () => useContext(SessionCtx)
 export const useCanWrite = () => {
@@ -37,11 +56,16 @@ export async function api<T = any>(url: string, init?: RequestInit): Promise<T> 
     },
     ...init,
   })
-  if (r.status === 401) { clearAuth(); window.dispatchEvent(new Event(AUTH_EVENT)) }
+  if (r.status === 401 && !url.startsWith('/api/auth/login')) { clearAuth(); window.dispatchEvent(new Event(AUTH_EVENT)) }
   if (!r.ok) {
-    let msg = r.statusText
-    try { msg = (await r.json()).detail || msg } catch { /* ignore */ }
-    throw new Error(`${r.status} ${msg}`)
+    let detail: unknown = r.statusText
+    try {
+      const body = await r.json()
+      detail = body.detail ?? detail
+    } catch { /* resposta não-JSON */ }
+    const structured = typeof detail === 'object' && detail !== null ? detail : undefined
+    const msg = typeof detail === 'string' ? detail : ((detail as { message?: string }).message ?? JSON.stringify(detail))
+    throw new ApiError(r.status, `${r.status} ${msg}`, structured)
   }
   if (r.status === 204) return null as T
   const text = await r.text()

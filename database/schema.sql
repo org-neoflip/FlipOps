@@ -245,6 +245,7 @@ ALTER TABLE org ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
 -- Nada de credencial em codigo ou .env: senha fica so como hash e a role viaja na sessao.
 CREATE TABLE IF NOT EXISTS app_user (
     id            bigserial PRIMARY KEY,
+    org_id        int NOT NULL REFERENCES org(id),
     email         text NOT NULL,
     name          text NOT NULL,
     password_hash text NOT NULL,
@@ -253,7 +254,9 @@ CREATE TABLE IF NOT EXISTS app_user (
     created_at    timestamptz NOT NULL DEFAULT now(),
     updated_at    timestamptz NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS ux_app_user_email ON app_user(lower(email));
+-- Membership por e-mail: o mesmo e-mail pode existir em mais de uma org,
+-- mas apenas uma vez dentro de cada organizacao.
+CREATE UNIQUE INDEX IF NOT EXISTS ux_app_user_org_email ON app_user(org_id, lower(email));
 
 CREATE TABLE IF NOT EXISTS app_session (
     token_hash  text PRIMARY KEY,

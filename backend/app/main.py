@@ -17,13 +17,11 @@ app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.co
                    allow_methods=["*"], allow_headers=["*"])
 
 # Rotas de autenticacao que nao exigem sessao previa
-AUTH_EXEMPT = {"/api/auth/login", "/api/auth/logout", "/api/health"}
+AUTH_EXEMPT = {"/api/auth/login", "/api/auth/logout", "/api/health", "/api/orgs/options"}
 
 
-@app.middleware("http")
-async def org_context(request: Request, call_next):
-    """Tenant ativo via header X-Org-Code (ex.: alternar entre dados reais e demo)."""
-    code = (request.headers.get("x-org-code") or "").strip().lower()
+async def _call_with_org(request: Request, call_next, code: str | None):
+    """Executa a request com o tenant no contexto usado pelas consultas SQL."""
     token = set_org_code(code if code and org_exists(code) else None)
     try:
         return await call_next(request)
@@ -33,19 +31,26 @@ async def org_context(request: Request, call_next):
 
 @app.middleware("http")
 async def session_auth(request: Request, call_next):
-    """Autenticacao por sessao (cookie) com permissao por perfil resolvida no banco.
+    """Autenticacao por sessao + tenant ativo na mesma pipeline.
 
-    - leitor: somente leitura (GET/HEAD/OPTIONS + POSTs de consulta)
-    - editor: leitura e escrita
-    - admin: tudo, incluindo a gestao de usuarios (/api/auth/users)
+    O header X-Org-Code seleciona outra organizacao apenas quando existe conta
+    ativa com o mesmo e-mail nela. Sem header, vale a organizacao escolhida no
+    login — nunca um tenant diferente do usuario autenticado.
     """
+    header_org = (request.headers.get("x-org-code") or "").strip().lower() or None
     if not (settings.require_auth or settings.app_require_auth):
-        return await call_next(request)
+        return await _call_with_org(request, call_next, header_org)
     path = request.url.path
     if not path.startswith("/api/") or path in AUTH_EXEMPT:
-        return await call_next(request)
+        return await _call_with_org(request, call_next, header_org)
 
-    sess = auth.load_session(request.cookies.get(auth.SESSION_COOKIE))
+    try:
+        sess = auth.load_session(
+            request.cookies.get(auth.SESSION_COOKIE),
+            org_code=header_org,
+        )
+    except auth.OrgAccessError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=403)
     if sess is None:
         return JSONResponse({"detail": "Não autenticado"}, status_code=401)
 
@@ -62,7 +67,7 @@ async def session_auth(request: Request, call_next):
             return JSONResponse({"detail": "Seu perfil é somente leitura"}, status_code=403)
 
     request.state.user = sess
-    return await call_next(request)
+    return await _call_with_org(request, call_next, sess["org_code"])
 
 
 for r in (meta, auth_router, executive, company, showback, opportunities, governance, inventory, copilot, connections, mapping):

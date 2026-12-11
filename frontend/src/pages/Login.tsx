@@ -1,9 +1,9 @@
-import { useState } from 'react'
-import { Box, Button, TextField, Typography } from '@mui/material'
+import { useEffect, useState } from 'react'
+import { Box, Button, FormControl, InputLabel, MenuItem, Select, TextField, Typography } from '@mui/material'
 import InsightsIcon from '@mui/icons-material/InsightsOutlined'
 import SavingsIcon from '@mui/icons-material/SavingsOutlined'
 import CloudQueueIcon from '@mui/icons-material/CloudQueueOutlined'
-import { api, clearAuth, setAuthed, setCsrf } from '../api'
+import { api, ApiError, clearAuth, rememberOrg, setAuthed, setCsrf, SessionUser } from '../api'
 
 const FEATURES = [
   { icon: <CloudQueueIcon />, t: 'Multi-cloud unificado', d: 'AWS, Azure, OCI, Google Cloud e Huawei' },
@@ -16,15 +16,30 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const [pass, setPass] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [orgs, setOrgs] = useState<{ slug: string; name: string }[]>([])
+  const [org, setOrg] = useState('')
+
+  useEffect(() => {
+    api<{ slug: string; name: string }[]>('/api/orgs/options').then(setOrgs).catch(() => {})
+  }, [])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
     try {
-      const s = await api<{ user: unknown; csrf_token: string }>('/api/auth/login', {
-        method: 'POST', body: JSON.stringify({ email: user.trim(), password: pass }),
+      const s = await api<{ user: SessionUser; csrf_token: string }>('/api/auth/login', {
+        method: 'POST', body: JSON.stringify({ email: user.trim(), password: pass, ...(org ? { org } : {}) }),
       })
-      setCsrf(s.csrf_token); setAuthed(); onSuccess()
-    } catch { clearAuth(); setError('E-mail ou senha inválidos') }
+      if (s.user.org_code) rememberOrg(s.user.org_code)
+      setCsrf(s.csrf_token); setAuthed(); setOrgs([]); onSuccess()
+    } catch (err) {
+      clearAuth()
+      if (err instanceof ApiError && err.status === 409 && err.data && typeof err.data === 'object') {
+        const d = err.data as { message?: string; orgs?: { slug: string; name: string }[] }
+        if (d.orgs?.length) setOrgs(d.orgs)
+        if (d.message) { setError(d.message); return }
+      }
+      setError(err instanceof ApiError && err.status !== 401 ? err.message.replace(/^\d+ /, '') : 'E-mail ou senha inválidos')
+    }
     finally { setBusy(false) }
   }
 
@@ -52,6 +67,19 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
           </Box>
           <TextField label="E-mail" type="email" required autoFocus value={user} onChange={(e) => setUser(e.target.value)} fullWidth variant="outlined" slotProps={fieldProps} />
           <TextField label="Senha" type="password" required value={pass} onChange={(e) => setPass(e.target.value)} fullWidth slotProps={fieldProps} />
+          {orgs.length > 1 && (
+            <FormControl fullWidth>
+              <InputLabel id="fo-org-label" shrink sx={{ color: '#9AA3B8' }}>Organização</InputLabel>
+              <Select labelId="fo-org-label" label="Organização" value={org} onChange={(e) => setOrg(e.target.value)} displayEmpty
+                sx={{ color: '#fff', bgcolor: 'rgba(255,255,255,.04)',
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(129,140,248,.25)' },
+                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(129,140,248,.45)' },
+                  '& .MuiSvgIcon-root': { color: '#9AA3B8' } }}>
+                <MenuItem value="">Automática</MenuItem>
+                {orgs.map((o) => <MenuItem key={o.slug} value={o.slug}>{o.name}</MenuItem>)}
+              </Select>
+            </FormControl>
+          )}
           {error && <Typography color="error" variant="body2">{error}</Typography>}
           <Button type="submit" variant="contained" size="large" disabled={busy} sx={{ py: 1.4, background: 'linear-gradient(90deg,#4F46E5,#6366F1)' }}>{busy ? 'Entrando…' : 'Entrar'}</Button>
           <Box sx={{ mt: 2, pt: 3, borderTop: '1px solid rgba(129,140,248,.16)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1.25 }}>
