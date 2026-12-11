@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Box, Button, MenuItem, Select, Tab, Tabs, Table, TableBody, TableCell, TableHead, TableRow, Typography, Chip, ToggleButton, ToggleButtonGroup, Snackbar } from '@mui/material'
 import DownloadIcon from '@mui/icons-material/Download'
 import { ResponsiveContainer, Tooltip, Treemap } from 'recharts'
-import { api, useApi, useMeta, qs } from '../api'
+import { api, useApi, useCanWrite, useMeta, qs } from '../api'
 import { brl, brlc, pct, PALETTE } from '../format'
 import { Bar, Grid, Kpi, Loading, PageHeader, Panel, ttStyle } from '../components/ui'
 import { C } from '../theme'
@@ -18,6 +18,7 @@ const Cell = (p: any) => {
 
 export default function Showback() {
   const meta = useMeta()
+  const can = useCanWrite()
   const [tab, setTab] = useState('hier')
   const [company, setCompany] = useState('')
   const [path, setPath] = useState<string[]>([])
@@ -45,6 +46,7 @@ export default function Showback() {
   return (
     <>
       <PageHeader title="Showback e Chargeback" subtitle="Modelo Empresa → Produto → Aplicação → Serviço → Recurso, baseado nas tags das clouds, com rateio de custos compartilhados"
+        help={'Rateio do custo de nuvem por entidade de negócio.\n\n• Showback: visibilidade do custo para cada empresa/produto (sem cobrança formal).\n• Chargeback: cobrança efetiva quando configurada.\n• Custos compartilhados (ex.: suporte, rede) são rateados pelas regras de rateio definidas em Configurações → Empresas & Rateio.\n• A árvore Empresa → Produto → Aplicação → Serviço → Recurso mostra para onde o dinheiro vai.\n\nDepende das tags estarem corretas — ver Governança para cobertura.'}
         actions={<Select size="small" value={company} displayEmpty onChange={(e) => { setCompany(e.target.value); setPath([]) }} sx={{ minWidth: 180 }}>
           <MenuItem value="">Todas as empresas</MenuItem>{meta.companies.map((c) => <MenuItem key={c.code} value={c.code}>{c.name}</MenuItem>)}</Select>} />
       {s.data && (<Grid cols="repeat(5, 1fr)">
@@ -85,9 +87,9 @@ export default function Showback() {
         {pools.data.pools.map((p: any) => { const cur = prev[p.id] ?? p; const rule = rules[p.id] ?? { method: p.method, weights: p.weights }; return (
           <Panel key={p.id} sx={{ mb: 2 }} title={p.name} subtitle={p.description} action={<Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
             <Typography sx={{ fontWeight: 700 }}>{brl(p.cost)}/mês</Typography>
-            <ToggleButtonGroup size="small" exclusive value={rule.method} onChange={(_, v) => v && preview(p.id, v, v === 'fixed' ? (Object.keys(p.weights).length ? p.weights : Object.fromEntries(cur.allocation.map((a: any) => [a.code, 1 / cur.allocation.length]))) : {})}>
+            <ToggleButtonGroup size="small" exclusive disabled={!can} value={rule.method} onChange={(_, v) => v && preview(p.id, v, v === 'fixed' ? (Object.keys(p.weights).length ? p.weights : Object.fromEntries(cur.allocation.map((a: any) => [a.code, 1 / cur.allocation.length]))) : {})}>
               <ToggleButton value="proportional">Proporcional ao consumo</ToggleButton><ToggleButton value="even">Igualitário</ToggleButton><ToggleButton value="fixed">Percentual fixo</ToggleButton></ToggleButtonGroup>
-            <Button size="small" variant="contained" disabled={!rules[p.id]} onClick={() => save(p.id)}>Salvar regra</Button></Box>}>
+            <Button size="small" variant="contained" disabled={!can || !rules[p.id]} onClick={() => save(p.id)}>Salvar regra</Button></Box>}>
             <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 1.5 }}>
               {cur.allocation.map((a: any) => (<Box key={a.code} sx={{ p: 1.25, borderRadius: 2, bgcolor: '#F6F7F9' }}>
                 <Typography variant="caption" color="text.secondary">{a.name}</Typography>

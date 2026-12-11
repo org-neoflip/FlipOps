@@ -16,7 +16,7 @@ import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import CloseIcon from '@mui/icons-material/CloseOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
-import { api, useApi, useMeta } from '../../api'
+import { api, useApi, useCanWrite, useMeta } from '../../api'
 import { Grid, InfoHint, Kpi, Loading, Panel, StatusChip } from '../../components/ui'
 import { num } from '../../format'
 import { C } from '../../theme'
@@ -34,6 +34,7 @@ const dt = (s?: string) => (s ? new Date(s).toLocaleString('pt-BR', { dateStyle:
 
 export default function Contas({ embedded = false }: { embedded?: boolean }) {
   const meta = useMeta()
+  const can = useCanWrite()
   const [rev, setRev] = useState(0)
   const [msg, setMsg] = useState<{ text: string; ok?: boolean } | null>(null)
   const [dlg, setDlg] = useState<'new' | 'edit' | null>(null)
@@ -175,7 +176,7 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
     <>
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5, mb: 2.5 }}>
         <Button size="small" startIcon={<RefreshIcon />} onClick={refresh}>Atualizar</Button>
-        <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={() => setDlg('new')}>Nova conta</Button>
+        <Button size="small" variant="contained" startIcon={<AddIcon />} disabled={!can} onClick={() => setDlg('new')}>Nova conta</Button>
       </Box>
 
       {msg && (
@@ -356,14 +357,14 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
                       <TableCell align="right">
                         <Box sx={{ display: 'inline-flex', gap: 0.5 }}>
                           <Tooltip title="Testar conectividade">
-                            <Button size="small" variant="outlined" startIcon={<NetworkCheckIcon />} onClick={() => test(a)}>
+                            <Button size="small" variant="outlined" startIcon={<NetworkCheckIcon />} onClick={() => test(a)} disabled={!can}>
                               Testar
                             </Button>
                           </Tooltip>
 
                           {a.sync_enabled && (
                             <Tooltip title="Sincronizar inventário e custos agora">
-                              <Button size="small" variant="contained" startIcon={<SyncIcon />} onClick={() => sync(a)} disabled={isLive}>
+                              <Button size="small" variant="contained" startIcon={<SyncIcon />} onClick={() => sync(a)} disabled={isLive || !can}>
                                 Sync
                               </Button>
                             </Tooltip>
@@ -376,19 +377,19 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
                           </Tooltip>
 
                           <Tooltip title="Editar configurações da conta">
-                            <IconButton size="small" onClick={() => { setEditing(a); setDlg('edit') }}>
+                            <IconButton size="small" disabled={!can} onClick={() => { setEditing(a); setDlg('edit') }}>
                               <EditOutlinedIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
 
                           <Tooltip title={a.sync_enabled ? 'Desativar sincronização' : 'Reativar sincronização'}>
-                            <IconButton size="small" color={a.sync_enabled ? 'default' : 'primary'} onClick={() => toggle(a)}>
+                            <IconButton size="small" disabled={!can} color={a.sync_enabled ? 'default' : 'primary'} onClick={() => toggle(a)}>
                               <PowerSettingsNewIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
 
                           <Tooltip title="Excluir conexão">
-                            <IconButton size="small" color="error" onClick={() => del(a)}>
+                            <IconButton size="small" disabled={!can} color="error" onClick={() => del(a)}>
                               <DeleteOutlineIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
@@ -498,7 +499,7 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
 
                     {isError && (
                       <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
-                        <Button size="small" variant="outlined" color="warning" startIcon={<AutoAwesomeIcon />} onClick={() => openFix(r)}>
+                        <Button size="small" variant="outlined" color="warning" startIcon={<AutoAwesomeIcon />} onClick={() => openFix(r)} disabled={!can}>
                           Analisar erro com IA
                         </Button>
                       </Box>
@@ -528,7 +529,7 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
               <TextField select size="small" label="Agente / skill do neoflip-framework" value={fix.asset} onChange={(e) => setFix({ ...fix, asset: e.target.value })} sx={{ minWidth: 320 }} disabled={fix.busy}>
                 {fix.assets.map((a) => <MenuItem key={a.id} value={a.id}>{a.name} ({a.kind})</MenuItem>)}
               </TextField>
-              <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={askFix} disabled={fix.busy || !fix.asset}>
+              <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={askFix} disabled={fix.busy || !fix.asset || !can}>
                 {fix.busy ? 'Analisando…' : 'Sugerir correção'}
               </Button>
             </Box>

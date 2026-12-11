@@ -30,7 +30,9 @@ export default function Copilot() {
   }
   return (
     <>
-      <PageHeader title="IA FinOps Copilot" subtitle="Assistente conversacional sobre os dados carregados" actions={<Chip size="small" variant="outlined" label={status.data?.mode === 'openai' ? `OpenAI · ${status.data.model}` : 'Modo offline (sem OpenAI)'} />} />
+      <PageHeader title="IA FinOps Copilot" subtitle="Assistente conversacional sobre os dados carregados"
+        help={'Chat com um assistente de IA que responde perguntas sobre os dados FinOps carregados (gastos, oportunidades, tags, ociosidade).\n\n• Em modo OpenAI usa o modelo configurado; sem chave, opera em modo offline com respostas limitadas.\n• O copiloto só consulta dados — não executa ações de escrita.'}
+        actions={<Chip size="small" variant="outlined" label={status.data?.mode === 'openai' ? `OpenAI · ${status.data.model}` : 'Modo offline (sem OpenAI)'} />} />
       <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 2, alignItems: 'start' }}>
         <Paper variant="outlined" sx={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 210px)', minHeight: 480, borderColor: C.line }}>
           <Box sx={{ flex: 1, overflow: 'auto', p: 3 }}>

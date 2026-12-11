@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Box, MenuItem, Select, Table, TableBody, TableCell, TableHead, TableRow, TableSortLabel, TablePagination, Typography, TextField } from '@mui/material'
 import { CartesianGrid, LabelList, ReferenceArea, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from 'recharts'
-import { api, useApi, useMeta, qs } from '../api'
+import { api, useApi, useCanWrite, useMeta, qs } from '../api'
 import { brl, brlc, num, pct } from '../format'
 import { Bar, CloudChip, Grid, Kpi, LevelChip, Loading, PageHeader, Panel, StatusChip, ttStyle } from '../components/ui'
 import { C } from '../theme'
@@ -11,6 +11,7 @@ const STATUSES = ['Identificada', 'Em análise', 'Aprovada', 'Em execução', 'C
 
 export default function Opportunities() {
   const meta = useMeta()
+  const can = useCanWrite()
   const [company, setCompany] = useState('')
   const [cloud, setCloud] = useState('')
   const [type, setType] = useState('')
@@ -29,6 +30,7 @@ export default function Opportunities() {
   return (
     <>
       <PageHeader title="FinOps Opportunities" subtitle="Ranking e matriz de priorização das alavancas de economia (sem dupla contagem: um recurso pertence a uma única oportunidade)"
+        help={'Oportunidades de economia identificadas nos recursos (rightsizing, ociosidade, órfãos, comprometimentos).\n\n• Cada oportunidade tem economia potencial estimada, esforço e nível de prioridade.\n• A matriz cruza impacto x esforço para priorizar o que atacar primeiro.\n• Sem dupla contagem: um recurso só aparece em uma oportunidade.\n\nUse para construir o plano de ação de redução de custos.'}
         actions={<>
           <Select size="small" displayEmpty value={company} onChange={(e) => { setCompany(e.target.value); setPage(0) }} sx={{ minWidth: 150 }}><MenuItem value="">Todas as empresas</MenuItem>{meta.companies.map((c) => <MenuItem key={c.code} value={c.code}>{c.name}</MenuItem>)}</Select>
           <Select size="small" displayEmpty value={cloud} onChange={(e) => { setCloud(e.target.value); setPage(0) }} sx={{ minWidth: 140 }}><MenuItem value="">Todas as clouds</MenuItem>{meta.clouds.map((c) => <MenuItem key={c.code} value={c.code}>{c.name}</MenuItem>)}</Select></>} />
@@ -94,7 +96,9 @@ export default function Opportunities() {
                 <TableCell>{o.company_name}</TableCell><TableCell><CloudChip code={o.cloud_code} /></TableCell><TableCell align="right"><b>{brl(o.savings_monthly_brl)}</b></TableCell>
                 <TableCell align="right">{pct(o.savings_pct)}</TableCell><TableCell><LevelChip v={o.effort} /></TableCell><TableCell align="right">{o.term_days} d</TableCell><TableCell><LevelChip v={o.risk} /></TableCell>
                 <TableCell><Bar value={o.priority_score} label={o.priority_score.toFixed(0)} /></TableCell>
-                <TableCell><Select size="small" variant="standard" value={o.status} onChange={(e) => change(o.id, e.target.value)} disableUnderline sx={{ fontSize: 12 }}>{STATUSES.map((x) => <MenuItem key={x} value={x}><StatusChip v={x} /></MenuItem>)}</Select></TableCell></TableRow>))}</TableBody></Table>
+                <TableCell>{can
+                ? <Select size="small" variant="standard" value={o.status} onChange={(e) => change(o.id, e.target.value)} disableUnderline sx={{ fontSize: 12 }}>{STATUSES.map((x) => <MenuItem key={x} value={x}><StatusChip v={x} /></MenuItem>)}</Select>
+                : <StatusChip v={o.status} />}</TableCell></TableRow>))}</TableBody></Table>
           <TablePagination component="div" count={list.data.total} page={page} onPageChange={(_, p) => setPage(p)} rowsPerPage={15} rowsPerPageOptions={[15]} labelDisplayedRows={({ from, to, count }) => `${from}–${to} de ${count}`} />
         </>)}
       </Panel>

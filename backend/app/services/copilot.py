@@ -7,12 +7,11 @@ import re
 import unicodedata
 from datetime import date
 
-import httpx
-
 from ..config import settings
 from ..db import q
 from .common import add_months, org_id, reference_month
 from .copilot_tools import MONTH_PT, TOOL_SCHEMAS, TOOLS
+from .llm import chat_completion
 
 log = logging.getLogger(__name__)
 
@@ -130,11 +129,8 @@ def _answer_openai(message: str, history: list[dict]) -> dict:
     msgs = [{"role": "system", "content": SYSTEM}] + [{"role": h["role"], "content": h["content"]} for h in history[-6:]] + [{"role": "user", "content": message}]
     table, used = None, None
     for _ in range(3):
-        r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=60,
-                       headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-                       json={"model": settings.openai_model, "messages": msgs, "tools": TOOL_SCHEMAS, "temperature": 0.2})
-        r.raise_for_status()
-        m = r.json()["choices"][0]["message"]
+        data = chat_completion(messages=msgs, tools=TOOL_SCHEMAS, temperature=0.2)
+        m = data["choices"][0]["message"]
         if not m.get("tool_calls"):
             return {"mode": "openai", "tool": used, "text": m["content"], "table": table}
         msgs.append(m)

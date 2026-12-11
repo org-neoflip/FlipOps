@@ -67,7 +67,7 @@ export default function App() {
     <SessionCtx.Provider value={user}>
     <MetaCtx.Provider value={meta}>
       <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-        <Sidebar items={nav} orgName={meta.org.name} onLogout={logout} />
+        <Sidebar items={nav} user={user} onLogout={logout} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box component="header" sx={{ height: 56, px: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: 'rgba(255,255,255,.85)', backdropFilter: 'blur(8px)', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
             <Typography sx={{ fontWeight: 700, color: C.ink, fontSize: 14, fontFamily: '"Sora",sans-serif' }}>{title}</Typography>

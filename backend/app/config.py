@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     app_require_auth: bool = False  # local: .env usa APP_REQUIRE_AUTH
     openai_api_key: str = ""
     openai_model: str = "gpt-4o-mini"
+    openai_base_url: str = "https://api.openai.com/v1"  # qualquer endpoint compatível (Groq, OpenRouter, Ollama...)
     neoflip_framework_dir: str = ""           # checkout local do neoflip-framework (skills/agentes p/ sugestão de correção)
     cors_origins: str = "http://localhost:5174,http://127.0.0.1:5174,http://localhost:8888,http://127.0.0.1:8888"
 

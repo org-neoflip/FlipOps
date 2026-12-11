@@ -57,7 +57,7 @@ async def session_auth(request: Request, call_next):
     if path.startswith("/api/auth/users"):
         if sess["role"] != "admin":
             return JSONResponse({"detail": "Apenas administradores podem gerenciar usuários"}, status_code=403)
-    elif request.method not in auth.SAFE_METHODS and path not in auth.READ_ONLY_POST:
+    elif request.method not in auth.SAFE_METHODS and not any(path.startswith(p) for p in auth.READ_ONLY_POST):
         if not auth.role_at_least(sess["role"], "editor"):
             return JSONResponse({"detail": "Seu perfil é somente leitura"}, status_code=403)
 

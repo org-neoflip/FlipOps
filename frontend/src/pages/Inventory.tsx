@@ -3,7 +3,7 @@ import { Box, Button, Chip, FormControlLabel, MenuItem, Select, Switch, Table, T
 import DownloadIcon from '@mui/icons-material/Download'
 import { useApi, qs } from '../api'
 import { brl, brlc, num, CLOUD_NAME } from '../format'
-import { CloudChip, Kpi, Grid, Loading, PageHeader, Panel } from '../components/ui'
+import { CloudChip, InfoHint, Kpi, Grid, Loading, PageHeader, Panel } from '../components/ui'
 import { C } from '../theme'
 
 const F = ({ label, value, set, items, fmt }: any) => (
@@ -33,6 +33,7 @@ export default function Inventory() {
   return (
     <>
       <PageHeader title="Inventário Multicloud" subtitle="Visão única de recursos de AWS, Azure, OCI, Google Cloud e Huawei com custo mensal e atributos de governança"
+        help={'Lista todos os recursos de infraestrutura sincronizados das clouds conectadas.\n\n• Colunas de tags (Owner, Produto, Aplicação, Ambiente) vêm das tags reais do recurso — "—" ou chip "tags" indica pendência de governança.\n• Coluna Status: chips de alerta — "tags" (tags incompletas), "ocioso" (recurso parado/órfão) e "otimizado" (já tratado).\n• Filtros por empresa, cloud, serviço, região e switches para isolar pendências.\n\nBase para auditoria de inventário, chargeback e identificação de desperdício.'}
         actions={<Button startIcon={<DownloadIcon />} variant="outlined" href={`/api/inventory/export.csv${qs({ company: f.company, cloud: f.cloud, service: f.service, tagged: tagged || undefined })}`}>Exportar CSV</Button>} />
       <Panel sx={{ mb: 2 }} pad={2}>
         <Box sx={{ display: 'flex', gap: 1.25, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -57,7 +58,7 @@ export default function Inventory() {
         <Grid cols="repeat(3, 1fr)"><Kpi label="Recursos no filtro" value={num(data.total)} /><Kpi label="Custo mensal no filtro" value={brlc(data.total_cost)} accent={C.teal} /><Kpi label="Custo médio por recurso" value={brl(data.total ? data.total_cost / data.total : 0)} accent={C.amber} /></Grid>
         <Panel pad={0}>
           <Box sx={{ overflow: 'auto' }}>
-            <Table size="small"><TableHead><TableRow>{th('company', 'Empresa')}{th('cloud', 'Cloud')}<TableCell>Conta</TableCell>{th('service', 'Serviço')}{th('name', 'Recurso')}{th('region', 'Região')}{th('owner', 'Owner')}{th('product', 'Produto')}{th('application', 'Aplicação')}{th('environment', 'Ambiente')}{th('cost', 'Custo mensal', true)}<TableCell>Status</TableCell></TableRow></TableHead>
+            <Table size="small"><TableHead><TableRow>{th('company', 'Empresa')}{th('cloud', 'Cloud')}<TableCell>Conta</TableCell>{th('service', 'Serviço')}{th('name', 'Recurso')}{th('region', 'Região')}{th('owner', 'Owner')}{th('product', 'Produto')}{th('application', 'Aplicação')}{th('environment', 'Ambiente')}{th('cost', 'Custo mensal', true)}<TableCell sx={{ whiteSpace: 'nowrap' }}>Status <InfoHint title="Significado dos chips de Status">Cada chip é um alerta sobre o recurso:\n\n• tags (âmbar) — faltam tags obrigatórias da política da organização (owner, produto, aplicação, centro de custo, ambiente).\n• ocioso (vermelho) — recurso parado (STOPPED/TERMINATED/SUSPENDED/INACTIVE/DELETED) ou órfão, potencialmente gerando custo sem uso.\n• otimizado (verde) — recurso já ajustado conforme recomendação de economia.\n\nSem chip = recurso saudável e totalmente tagueado.</InfoHint></TableCell></TableRow></TableHead>
               <TableBody>{data.rows.map((r: any) => (
                 <TableRow key={r.resource_id} hover><TableCell>{r.company_name}</TableCell><TableCell><CloudChip code={r.cloud_code} /></TableCell><TableCell sx={{ color: C.slate }}>{r.account_name}</TableCell><TableCell>{r.service}</TableCell>
                   <TableCell><b>{r.resource_name}</b></TableCell><TableCell>{r.region}</TableCell><TableCell sx={{ color: r.owner ? undefined : C.rose }}>{r.owner ?? '—'}</TableCell><TableCell sx={{ color: r.product_name ? undefined : C.rose }}>{r.product_name ?? '—'}</TableCell>

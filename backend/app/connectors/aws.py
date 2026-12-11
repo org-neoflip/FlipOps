@@ -67,9 +67,16 @@ class AwsConnector(CloudConnector):
         return out
 
     def fetch_recommendations(self):
+        from botocore.exceptions import ClientError
+
         ce, out = self._session().client("ce"), []
-        r = ce.get_rightsizing_recommendation(Service="AmazonEC2", Configuration={"RecommendationTarget": "SAME_INSTANCE_FAMILY",
-                                                                                   "BenefitsConsidered": True})
+        try:
+            r = ce.get_rightsizing_recommendation(Service="AmazonEC2", Configuration={"RecommendationTarget": "SAME_INSTANCE_FAMILY",
+                                                                                       "BenefitsConsidered": True})
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "AccessDeniedException":
+                raise
+            r = {"RightsizingRecommendations": []}  # recurso opt-in no Cost Explorer do payer
         for x in r.get("RightsizingRecommendations", []):
             det = x.get("ModifyRecommendationDetail", {}).get("TargetInstances", [{}])[0]
             out.append({"account": x["AccountId"], "service": "EC2", "resource": x["CurrentInstance"]["ResourceId"],

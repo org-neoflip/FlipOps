@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, MenuItem, Select, TextField } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
-import { api, currentOrg, setOrg } from '../api'
+import { api, currentOrg, setOrg, useCanWrite } from '../api'
 
 export type OrgOption = { code: string; name: string; is_demo: boolean }
 const NEW = '__new__'
 const slug = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30)
 
 export function OrgSwitcher({ orgs, active, demo }: { orgs: OrgOption[]; active: string; demo: boolean }) {
+  const can = useCanWrite()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
@@ -27,8 +28,8 @@ export function OrgSwitcher({ orgs, active, demo }: { orgs: OrgOption[]; active:
       <Select value={currentOrg() || active} onChange={(e) => (e.target.value === NEW ? setOpen(true) : setOrg(e.target.value))}
         sx={{ fontSize: 12, height: 30, bgcolor: demo ? '#FFFBEB' : '#fff' }} aria-label="Organização">
         {orgs.map((o) => <MenuItem key={o.code} value={o.code} sx={{ fontSize: 13 }}>{o.name}{o.is_demo ? ' (demo)' : ''}</MenuItem>)}
-        <Divider />
-        <MenuItem value={NEW} sx={{ fontSize: 13, color: 'primary.main', fontWeight: 600 }}><AddIcon sx={{ fontSize: 16, mr: 0.75 }} />Nova organização</MenuItem>
+        {can && (<><Divider />
+        <MenuItem value={NEW} sx={{ fontSize: 13, color: 'primary.main', fontWeight: 600 }}><AddIcon sx={{ fontSize: 16, mr: 0.75 }} />Nova organização</MenuItem></>)}
       </Select>
     </FormControl>
     <Dialog open={open} onClose={() => setOpen(false)} fullWidth maxWidth="xs">

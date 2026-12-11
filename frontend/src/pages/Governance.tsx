@@ -20,6 +20,7 @@ export default function Governance() {
   return (
     <>
       <PageHeader title="Governança FinOps" subtitle="Conformidade de tags, ownership, padronização e score de maturidade (Crawl · Walk · Run)"
+        help={'Painel de governança de tags e boas práticas FinOps.\n\n• Cobertura de tags: % de recursos/custo com as tags obrigatórias (owner, produto, aplicação, centro de custo, ambiente).\n• Ownership e padronização: recursos sem dono ou fora do padrão de nomenclatura.\n• Score Crawl · Walk · Run: maturidade FinOps da organização.\n\nUse para medir a qualidade dos metadados que alimentam showback e rateio.'}
         actions={<Select size="small" displayEmpty value={company} onChange={(e) => { setCompany(e.target.value); setPage(0) }} sx={{ minWidth: 180 }}><MenuItem value="">Grupo Simpar</MenuItem>{meta.companies.map((c) => <MenuItem key={c.code} value={c.code}>{c.name}</MenuItem>)}</Select>} />
       {!d ? <Loading error={g.error} /> : (<>
         <Grid cols="repeat(6, 1fr)">

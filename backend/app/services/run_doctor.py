@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from ..config import settings, ROOT
 from ..db import q1
 from .common import org_id
+from .llm import chat_completion
 
 
 def framework_root() -> Path:
@@ -106,14 +107,13 @@ def suggest_fix(run_id: int, asset_id: str) -> dict:
         f"Mensagem/erro da execução:\n{run.get('message') or '(vazia)'}"
     )
     try:
-        r = httpx.post("https://api.openai.com/v1/chat/completions", timeout=60,
-                       headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-                       json={"model": settings.openai_model, "temperature": 0.2,
-                             "messages": [
-                                 {"role": "system", "content": SYSTEM_BASE + "\n\n---\n\nINSTRUÇÕES DO ATIVO (skill/agente) SEGUINDO O PAPEL:\n" + persona},
-                                 {"role": "user", "content": user}]})
-        r.raise_for_status()
-        text = r.json()["choices"][0]["message"]["content"].strip()
+        data = chat_completion(temperature=0.2, messages=[
+            {"role": "system", "content": SYSTEM_BASE + "\n\n---\n\nINSTRUÇÕES DO ATIVO (skill/agente) SEGUINDO O PAPEL:\n" + persona},
+            {"role": "user", "content": user}])
+        text = data["choices"][0]["message"]["content"].strip()
+    except httpx.HTTPStatusError as e:
+        detail = e.response.text[:300]
+        raise HTTPException(502, f"Falha ao consultar o modelo de IA ({e.response.status_code}): {detail}")
     except httpx.HTTPError:
         raise HTTPException(502, "Falha ao consultar o modelo de IA; tente novamente")
     meta = next((a for a in list_assets() if a["id"] == asset_id), {"id": asset_id, "kind": "?", "name": asset_id})

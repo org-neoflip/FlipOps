@@ -11,6 +11,25 @@ export const Loading = ({ error }: { error?: string | null }) =>
   error ? <Alert severity="error" sx={{ m: 2 }}>{error}</Alert> :
     <Box sx={{ display: 'grid', placeItems: 'center', height: 240 }}><CircularProgress size={28} /></Box>
 
+
+// Corpo estruturado do popover: parágrafos + lista "termo — descrição" (linhas iniciadas por •).
+const HintBody = ({ text, accent, muted, line }: { text: string; accent: string; muted: string; line: string }) => {
+  const lines = text.replace(/\\n/g, '\n').split('\n').map((l) => l.trim()).filter(Boolean)
+  return (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.9 }}>
+      {lines.map((l, i) => {
+        if (!l.startsWith('•')) return <Typography key={i} variant="body2" sx={{ color: muted, lineHeight: 1.55, fontSize: 13 }}>{l}</Typography>
+        const raw = l.replace(/^•\s*/, ''), k = raw.search(/ — |: /)
+        const term = k > 0 ? raw.slice(0, k) : '', desc = k > 0 ? raw.slice(k).replace(/^( — |: )/, '') : raw
+        return (
+          <Box key={i} sx={{ display: 'grid', gridTemplateColumns: term ? 'minmax(86px, 34%) 1fr' : '1fr', gap: 1.25, pt: 0.9, borderTop: `1px solid ${line}` }}>
+            {term && <Typography component="span" sx={{ fontSize: 12.5, fontWeight: 700, color: accent }}>{term}</Typography>}
+            <Typography component="span" sx={{ fontSize: 12.5, color: muted, lineHeight: 1.5 }}>{desc}</Typography>
+          </Box>)
+      })}
+    </Box>)
+}
+
 // Botao "i" que abre um popover explicando para que serve o item. Idêntico ao NeoFlip-Hub.
 export const InfoHint = ({ title, children }: { title?: string; children: ReactNode }) => {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
@@ -20,10 +39,13 @@ export const InfoHint = ({ title, children }: { title?: string; children: ReactN
       <InfoOutlinedIcon sx={{ fontSize: 18 }} />
     </IconButton>
     <Popover open={!!anchor} anchorEl={anchor} onClose={() => setAnchor(null)} anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-      slotProps={{ paper: { sx: { maxWidth: 400, borderRadius: 2 } } }}>
-      <Box sx={{ p: 2 }}>
-        {title && <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>{title}</Typography>}
-        <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: 'pre-line', lineHeight: 1.55 }}>{children}</Typography>
+      slotProps={{ paper: { sx: { width: 420, maxWidth: '92vw', borderRadius: 2.5, overflow: 'hidden', boxShadow: '0 12px 40px rgba(0,0,0,.28)' } } }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 1.25, bgcolor: '#1E1B4B', borderBottom: '3px solid #818CF8' }}>
+        <InfoOutlinedIcon sx={{ fontSize: 18, color: '#818CF8' }} />
+        <Typography sx={{ fontSize: 13.5, fontWeight: 800, color: '#fff' }}>{title ?? 'Como ler esta tela'}</Typography>
+      </Box>
+      <Box sx={{ p: 2, maxHeight: '60vh', overflowY: 'auto' }}>
+        <HintBody text={typeof children === 'string' ? children : String(children ?? '')} accent="#818CF8" muted="#475569" line="#E2E8F0" />
       </Box>
     </Popover>
   </>)

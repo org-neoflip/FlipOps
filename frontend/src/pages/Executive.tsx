@@ -14,7 +14,8 @@ export default function Executive() {
   const k = data.kpis
   return (
     <>
-      <PageHeader title="Visão Executiva do Grupo" subtitle={`Consolidação multi-cloud de 7 empresas e 5 provedores · ${mlong(data.month)}`} />
+      <PageHeader title="Visão Executiva do Grupo" subtitle={`Consolidação multi-cloud de 7 empresas e 5 provedores · ${mlong(data.month)}`}
+        help={'Painel executivo de FinOps do grupo inteiro.\n\n• KPIs: gasto total, saving capturado (já realizado), saving potencial (oportunidades em aberto) e variação vs. mês anterior.\n• Gráficos: evolução do gasto, custo por cloud e por empresa.\n\nUse para reportes de diretoria/CFO e leitura rápida da saúde financeira da nuvem.'} />
       <Grid cols="repeat(4, 1fr)">
         <Kpi label="Total Spend" value={brlc(k.total_spend)} delta={k.mom_pct} good="down" sub="vs. mês anterior" accent={C.indigo} />
         <Kpi label="Saving Capturado" value={brlc(k.saving_captured_month)} sub={`/mês · ${brlc(k.saving_captured_ytd)} no ano`} accent={C.teal} />

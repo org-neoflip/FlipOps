@@ -19,6 +19,10 @@ export const AUTH_EVENT = 'flipops:unauthorized'
 export interface SessionUser { id: number; email: string; name: string; role: 'admin' | 'editor' | 'leitor' }
 export const SessionCtx = createContext<SessionUser | null>(null)
 export const useSession = () => useContext(SessionCtx)
+export const useCanWrite = () => {
+  const s = useSession()
+  return !!s && s.role !== 'leitor'
+}
 
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const apiUrl = url.startsWith('/api/') ? `${BASE_PATH}${url}` : url
@@ -39,7 +43,9 @@ export async function api<T = any>(url: string, init?: RequestInit): Promise<T> 
     try { msg = (await r.json()).detail || msg } catch { /* ignore */ }
     throw new Error(`${r.status} ${msg}`)
   }
-  return r.json()
+  if (r.status === 204) return null as T
+  const text = await r.text()
+  return (text ? JSON.parse(text) : null) as T
 }
 
 export function useApi<T = any>(url: string | null, deps: any[] = []) {

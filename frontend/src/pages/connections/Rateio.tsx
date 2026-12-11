@@ -9,7 +9,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import CorporateFareIcon from '@mui/icons-material/CorporateFareOutlined'
 import RefreshIcon from '@mui/icons-material/Refresh'
-import { api, useApi, useMeta } from '../../api'
+import { api, useApi, useCanWrite, useMeta } from '../../api'
 import { Grid, InfoHint, Kpi, Loading, Panel } from '../../components/ui'
 import { num } from '../../format'
 import { C } from '../../theme'
@@ -27,6 +27,7 @@ const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899'
 
 export default function Rateio({ embedded = false }: { embedded?: boolean }) {
   const meta = useMeta()
+  const can = useCanWrite()
   const [msg, setMsg] = useState<{ text: string; err?: boolean } | null>(null)
   const [dlg, setDlg] = useState<'entity' | 'map' | null>(null)
   const [editing, setEditing] = useState<any>(null)
@@ -70,7 +71,7 @@ export default function Rateio({ embedded = false }: { embedded?: boolean }) {
         variant="outlined"
         startIcon={<AddIcon />}
         onClick={() => { setEditing(null); setDlg('map') }}
-        disabled={!entities.length}
+        disabled={!can || !entities.length}
       >
         Nova Regra
       </Button>
@@ -79,6 +80,7 @@ export default function Rateio({ embedded = false }: { embedded?: boolean }) {
         variant="contained"
         startIcon={<AddIcon />}
         onClick={() => { setEditing(null); setDlg('entity') }}
+        disabled={!can}
       >
         Nova Empresa
       </Button>
@@ -176,12 +178,12 @@ export default function Rateio({ embedded = false }: { embedded?: boolean }) {
                       </TableCell>
                       <TableCell align="right">
                         <Tooltip title="Editar empresa">
-                          <IconButton size="small" onClick={() => { setEditing(e); setDlg('entity') }}>
+                          <IconButton size="small" disabled={!can} onClick={() => { setEditing(e); setDlg('entity') }}>
                             <EditOutlinedIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Excluir empresa">
-                          <IconButton size="small" color="error" onClick={() => delEntity(e)}>
+                          <IconButton size="small" disabled={!can} color="error" onClick={() => delEntity(e)}>
                             <DeleteOutlineIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -293,7 +295,7 @@ export default function Rateio({ embedded = false }: { embedded?: boolean }) {
                         </TableCell>
                         <TableCell align="right">
                           <Tooltip title="Excluir regra">
-                            <IconButton size="small" color="error" onClick={() => delMap(m)}>
+                            <IconButton size="small" disabled={!can} color="error" onClick={() => delMap(m)}>
                               <DeleteOutlineIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>

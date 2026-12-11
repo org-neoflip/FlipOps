@@ -5,12 +5,15 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
 import LogoutIcon from '@mui/icons-material/LogoutOutlined'
 
 export type NavItem = { to: string; label: string; sub: string; icon: ReactNode }
+export type SideUser = { name: string; email: string; role: string } | null
+
+const ROLE_PT: Record<string, string> = { admin: 'Admin', editor: 'Editor', leitor: 'Leitor' }
 
 const KEY = 'flipops.sidebar.collapsed'
 const W_OPEN = 272
 const W_MINI = 78
 
-export function Sidebar({ items, orgName, onLogout }: { items: NavItem[]; orgName: string; onLogout: () => void }) {
+export function Sidebar({ items, user, onLogout }: { items: NavItem[]; user: SideUser; onLogout: () => void }) {
   const [mini, setMini] = useState(() => {
     const saved = localStorage.getItem(KEY)
     return saved ? saved === '1' : window.innerWidth < 1100
@@ -50,12 +53,14 @@ export function Sidebar({ items, orgName, onLogout }: { items: NavItem[]; orgNam
         ))}
       </List>
       <Box sx={{ p: 1.5, borderTop: '1px solid rgba(129,140,248,.14)', display: 'flex', alignItems: 'center', gap: 1.25, justifyContent: mini ? 'center' : 'flex-start', flexDirection: mini ? 'column' : 'row' }}>
-        <Box sx={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 14, flexShrink: 0,
-          background: 'linear-gradient(135deg,#6366F1,#10B981)' }}>{orgName.slice(0, 1).toUpperCase()}</Box>
+        <Tooltip title={user?.name ?? ''}>
+          <Box sx={{ width: 36, height: 36, borderRadius: '50%', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 14, flexShrink: 0,
+            background: 'linear-gradient(135deg,#6366F1,#10B981)' }}>{(user?.name ?? '?').slice(0, 1).toUpperCase()}</Box>
+        </Tooltip>
         {!mini && (
           <Box sx={{ minWidth: 0 }}>
-            <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{orgName}</Typography>
-            <Typography sx={{ fontSize: 11, color: '#667085' }}>v1.0 · modo local</Typography>
+            <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{user?.name ?? '—'}</Typography>
+            <Typography noWrap sx={{ fontSize: 11, color: '#667085' }}>{user ? `${ROLE_PT[user.role] ?? user.role} · ${user.email}` : ''}</Typography>
           </Box>
         )}
         <Tooltip title="Sair"><IconButton onClick={onLogout} aria-label="Sair" size="small" sx={{ color: '#9AA3B8', ml: mini ? 0 : 'auto' }}><LogoutIcon fontSize="small" /></IconButton></Tooltip>

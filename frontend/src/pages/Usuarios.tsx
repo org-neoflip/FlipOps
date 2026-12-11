@@ -96,6 +96,7 @@ export default function Usuarios() {
   return (
     <Box>
       <PageHeader title="Usuários" subtitle="Perfis de acesso ao FlipOps — permissões resolvidas por sessão"
+        help={'Gestão de acessos ao FlipOps.\n\n• Perfil — papel do usuário (admin, editor, leitor), define o que ele pode ver e alterar.\n• Status — Ativo pode entrar; Inativo tem o acesso suspenso sem apagar o histórico.\n\nContas são compartilhadas: alterações valem para todos os ambientes que usam o mesmo banco.'}
         actions={<Button variant="contained" size="small" startIcon={<AddIcon />} onClick={() => setDlg('new')}>Novo usuário</Button>} />
       {error && <Typography color="error" variant="body2" sx={{ mb: 2 }}>{error}</Typography>}
       {err && <Typography color="error" variant="body2" sx={{ mb: 2 }}>{err}</Typography>}

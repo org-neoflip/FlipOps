@@ -127,7 +127,7 @@ def update_user(user_id: int, body: UserPatch, request: Request):
 
 @router.delete("/users/{user_id}", status_code=204)
 def delete_user(user_id: int, request: Request):
-    """Exclusão lógica: desativa o usuário e encerra todas as sessões dele."""
+    """Exclusão física: remove o usuário; sessões caem em cascata (FK ON DELETE CASCADE)."""
     admin = _admin(request)
     target = auth.find_user(user_id)
     if target is None:
@@ -135,5 +135,5 @@ def delete_user(user_id: int, request: Request):
     if target["id"] == admin["id"]:
         raise HTTPException(400, "Você não pode excluir a si mesmo")
     _check_last_admin(target, None, False)
-    execute("UPDATE app_user SET is_active=false, updated_at=now() WHERE id=:i", i=user_id)
-    auth.destroy_user_sessions(user_id)
+    execute("DELETE FROM app_session WHERE user_id=:i", i=user_id)
+    execute("DELETE FROM app_user WHERE id=:i", i=user_id)

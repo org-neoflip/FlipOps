@@ -4,7 +4,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Snackba
 import AddIcon from '@mui/icons-material/Add'
 import EditIcon from '@mui/icons-material/Edit'
 import DeleteIcon from '@mui/icons-material/Delete'
-import { api, useApi, useMeta } from '../api'
+import { api, useApi, useCanWrite, useMeta } from '../api'
 import { brl, brlc, pct, num } from '../format'
 import { Bar, CloudChip, Grid, Kpi, LevelChip, Loading, PageHeader, Panel } from '../components/ui'
 import { CloudDonut, HBars, TrendChart } from '../components/charts'
@@ -16,6 +16,7 @@ const COLORS = ['#6366f1', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#ec4899'
 
 export default function Company() {
   const meta = useMeta()
+  const can = useCanWrite()
   const nav = useNavigate()
   const { code: paramCode } = useParams()
   const code = paramCode ?? meta.companies[0]?.code ?? null
@@ -47,12 +48,13 @@ export default function Company() {
   return (
     <>
       <PageHeader title="Visão do CIO da Empresa" subtitle="Custos por cloud, produto, aplicação, centro de custo, ambiente e owner · desvios e oportunidades"
-        actions={<Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setDlg({ mode: 'new', code: '', name: '', segment: '', color: COLORS[0] })}>Nova empresa</Button>} />
+        help={'Visão de custos de uma empresa do grupo (seletor por chips no topo).\n\n• KPIs e gráficos mostram gasto por dimensão: cloud, produto, aplicação, centro de custo, ambiente e owner.\n• Desvios destacam variações relevantes vs. período anterior.\n• Oportunidades lista alavancas de economia mapeadas para a empresa.\n\nIdeal para o líder técnico da empresa acompanhar onde o dinheiro da nuvem está indo.'}
+        actions={<Button size="small" variant="outlined" startIcon={<AddIcon />} disabled={!can} onClick={() => setDlg({ mode: 'new', code: '', name: '', segment: '', color: COLORS[0] })}>Nova empresa</Button>} />
       <Box sx={{ display: 'flex', gap: 1, mb: 2.5, flexWrap: 'wrap', alignItems: 'center' }}>
         {meta.companies.map((c) => (
           <Chip key={c.code} label={c.name} onClick={() => nav(`/empresa/${c.code}`)} variant={c.code === code ? 'filled' : 'outlined'}
-            onDelete={() => setDlg({ mode: 'edit', ...c })}
-            deleteIcon={<EditIcon sx={{ fontSize: 14 }} />}
+            onDelete={can ? () => setDlg({ mode: 'edit', ...c }) : undefined}
+            deleteIcon={can ? <EditIcon sx={{ fontSize: 14 }} /> : undefined}
             sx={{ px: 1, bgcolor: c.code === code ? c.color : undefined, color: c.code === code ? '#fff' : undefined, borderColor: c.color }} />
         ))}
       </Box>
@@ -130,11 +132,11 @@ export default function Company() {
           {dlg?.mode === 'edit' && (
             <Box sx={{ borderTop: `1px solid ${C.line}`, pt: 1.5 }}>
               <Typography variant="caption" color="text.secondary">Zona de perigo</Typography>
-              <Button size="small" color="error" startIcon={<DeleteIcon />} onClick={async () => { await del(dlg); setDlg(null) }}>Excluir empresa</Button>
+              <Button size="small" color="error" startIcon={<DeleteIcon />} disabled={!can} onClick={async () => { await del(dlg); setDlg(null) }}>Excluir empresa</Button>
             </Box>)}
         </DialogContent>
         <DialogActions><Button onClick={() => setDlg(null)}>Cancelar</Button>
-          <Button variant="contained" disabled={!dlg?.name || (dlg?.mode === 'new' && !dlg?.code)} onClick={save}>{dlg?.mode === 'new' ? 'Criar' : 'Salvar'}</Button></DialogActions>
+          <Button variant="contained" disabled={!can || !dlg?.name || (dlg?.mode === 'new' && !dlg?.code)} onClick={save}>{dlg?.mode === 'new' ? 'Criar' : 'Salvar'}</Button></DialogActions>
       </Dialog>
       <Snackbar open={!!msg} autoHideDuration={5000} onClose={() => setMsg('')} message={msg} />
     </>
