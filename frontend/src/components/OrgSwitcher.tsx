@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, MenuItem, Select, TextField } from '@mui/material'
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControl, MenuItem, Select, TextField, Typography } from '@mui/material'
 import AddIcon from '@mui/icons-material/Add'
+import BusinessIcon from '@mui/icons-material/BusinessOutlined'
 import { api, currentOrg, setOrg, useCanWrite } from '../api'
 
 export type OrgOption = { code: string; name: string; is_demo: boolean }
@@ -24,9 +25,23 @@ export function OrgSwitcher({ orgs, active, demo }: { orgs: OrgOption[]; active:
   }
 
   return (<>
-    <FormControl size="small">
+    <FormControl size="small" fullWidth>
       <Select value={currentOrg() || active} onChange={(e) => (e.target.value === NEW ? setOpen(true) : setOrg(e.target.value))}
-        sx={{ fontSize: 12, height: 30, bgcolor: demo ? '#FFFBEB' : '#fff' }} aria-label="Organização">
+        inputProps={{ 'aria-label': 'Organização' }}
+        renderValue={(v) => {
+          const o = orgs.find((x) => x.code === v)
+          return (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, overflow: 'hidden' }}>
+              <BusinessIcon sx={{ fontSize: 15, color: '#818CF8', flexShrink: 0 }} />
+              <Typography variant="caption" noWrap sx={{ fontWeight: 600, color: '#E6EAF2' }}>{o?.name ?? v}{o?.is_demo ? ' (demo)' : ''}</Typography>
+            </Box>
+          )
+        }}
+        sx={{ fontSize: 12.5, height: 34, color: '#E6EAF2',
+          bgcolor: demo ? 'rgba(251,191,36,.10)' : 'rgba(255,255,255,.05)',
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(129,140,248,.2)' },
+          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(129,140,248,.4)' },
+          '& .MuiSvgIcon-root': { color: '#818CF8' } }}>
         {orgs.map((o) => <MenuItem key={o.code} value={o.code} sx={{ fontSize: 13 }}>{o.name}{o.is_demo ? ' (demo)' : ''}</MenuItem>)}
         {can && (<><Divider />
         <MenuItem value={NEW} sx={{ fontSize: 13, color: 'primary.main', fontWeight: 600 }}><AddIcon sx={{ fontSize: 16, mr: 0.75 }} />Nova organização</MenuItem></>)}

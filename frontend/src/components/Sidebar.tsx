@@ -11,7 +11,7 @@ const KEY = 'flipops.sidebar.collapsed'
 const W_OPEN = 272
 const W_MINI = 78
 
-export function Sidebar({ items, user, onLogout }: { items: NavItem[]; user: SideUser; onLogout: () => void }) {
+export function Sidebar({ items, user, onLogout, orgSwitcher }: { items: NavItem[]; user: SideUser; onLogout: () => void; orgSwitcher?: ReactNode }) {
   const [mini, setMini] = useState(() => {
     const saved = localStorage.getItem(KEY)
     return saved ? saved === '1' : window.innerWidth < 1100
@@ -50,7 +50,8 @@ export function Sidebar({ items, user, onLogout }: { items: NavItem[]; user: Sid
           </Tooltip>
         ))}
       </List>
-      <Box sx={{ borderTop: '1px solid rgba(129,140,248,.14)', p: mini ? 1 : 1.5 }}>
+      <Box sx={{ borderTop: '1px solid rgba(129,140,248,.14)', p: mini ? 1 : 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
+        {!mini && orgSwitcher}
         <ProfileMenu collapsed={mini} user={user} onLogout={onLogout} />
       </Box>
     </Box>
