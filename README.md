@@ -7,9 +7,9 @@ Plataforma executiva de FinOps multi-cloud do Grupo Simpar (Simpar, Movida, JSL,
 ## Execução rápida (localhost)
 ```bash
 ./scripts/run_demo.sh        # PostgreSQL embarcado + dados fictícios + build + API
-# abra http://localhost:8000
+# abra http://localhost:8888
 ```
-Modo desenvolvimento: `make db seed` · `make api` (porta 8000) · `make web` (porta 5173, proxy para a API).
+Modo desenvolvimento: `make db seed` · `make api` (porta 8888) · `make web` (porta 5174, proxy para a API).
 Veja `docs/RUN.md` para o passo a passo completo (WSL, Windows nativo, Docker, OpenAI, conectores reais).
 
 ## Documentação

@@ -97,8 +97,8 @@ class ConnectionPatch(BaseModel):
     company: str | None = None
     display_name: str | None = None
     mode: str | None = None
-    config: dict | None = None      # merge sobre o config existente
-    secrets: dict | None = None     # merge sobre os segredos decifrados; valores vazios sao ignorados
+    config: dict | None = None      # substitui o config inteiro; string vazia limpa o campo (o form envia todos os campos)
+    secrets: dict | None = None     # merge sobre os segredos decifrados; valores vazios sao ignorados (nunca sobrescrever com vazio)
 
 
 @router.patch("/{cid}")
@@ -119,10 +119,9 @@ def update(cid: int, body: ConnectionPatch):
     if body.mode is not None:
         sets.append("mode=:m")
         p["m"] = body.mode
-    if body.config:
-        merged = {**(r["config"] or {}), **{k: v for k, v in body.config.items() if v not in (None, "")}}
+    if body.config is not None:
         sets.append("config=CAST(:cfg AS jsonb)")
-        p["cfg"] = json.dumps(merged)
+        p["cfg"] = json.dumps({k: v for k, v in body.config.items() if v not in (None, "")})
     if body.secrets:
         old = decrypt(r["secret_enc"]) or {}
         new = {**old, **{k: v for k, v in body.secrets.items() if v not in (None, "")}}
@@ -166,3 +165,23 @@ def runs_by_connection(connection_id: int | None = None, limit: int = 30):
 @router.get("/runs/recent")
 def runs():
     return runs_by_connection(limit=30)
+
+
+class SuggestFixIn(BaseModel):
+    asset: str
+
+
+@router.get("/framework-assets")
+def framework_assets():
+    """Skills e agentes do neoflip-framework disponiveis para analise de erros de sync."""
+    from ..services import run_doctor
+    try:
+        return run_doctor.list_assets()
+    except Exception:
+        raise HTTPException(503, "neoflip-framework não encontrado; configure NEOFLIP_FRAMEWORK_DIR")
+
+
+@router.post("/runs/{run_id}/suggest-fix")
+def suggest_fix(run_id: int, body: SuggestFixIn):
+    from ..services import run_doctor
+    return run_doctor.suggest_fix(run_id, body.asset)

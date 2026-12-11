@@ -6,16 +6,33 @@ export const ORG_KEY = 'flipops_org'
 export const currentOrg = () => localStorage.getItem(ORG_KEY) || ''
 export const setOrg = (code: string) => { localStorage.setItem(ORG_KEY, code); window.location.reload() }
 
+// Sessão autenticada por cookie (HttpOnly) + CSRF por header; o usuário/perfil vem do banco.
 const AUTH_KEY = 'flipops_auth'
-export const getAuth = () => sessionStorage.getItem(AUTH_KEY)
-export const setAuth = (user: string, pass: string) => sessionStorage.setItem(AUTH_KEY, btoa(unescape(encodeURIComponent(`${user}:${pass}`))))
-export const clearAuth = () => sessionStorage.removeItem(AUTH_KEY)
+const CSRF_KEY = 'flipops_csrf'
+export const isAuthed = () => sessionStorage.getItem(AUTH_KEY) === '1'
+export const setAuthed = () => sessionStorage.setItem(AUTH_KEY, '1')
+export const getCsrf = () => sessionStorage.getItem(CSRF_KEY) || ''
+export const setCsrf = (t: string) => sessionStorage.setItem(CSRF_KEY, t)
+export const clearAuth = () => { sessionStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(CSRF_KEY) }
 export const AUTH_EVENT = 'flipops:unauthorized'
+
+export interface SessionUser { id: number; email: string; name: string; role: 'admin' | 'editor' | 'leitor' }
+export const SessionCtx = createContext<SessionUser | null>(null)
+export const useSession = () => useContext(SessionCtx)
 
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const apiUrl = url.startsWith('/api/') ? `${BASE_PATH}${url}` : url
   const org = currentOrg()
-  const r = await fetch(apiUrl, { headers: { 'Content-Type': 'application/json', ...(org ? { 'X-Org-Code': org } : {}), ...(getAuth() ? { Authorization: `Basic ${getAuth()}` } : {}) }, ...init })
+  const method = (init?.method || 'GET').toUpperCase()
+  const r = await fetch(apiUrl, {
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(org ? { 'X-Org-Code': org } : {}),
+      ...(method !== 'GET' && method !== 'HEAD' ? { 'X-CSRF-Token': getCsrf() } : {}),
+    },
+    ...init,
+  })
   if (r.status === 401) { clearAuth(); window.dispatchEvent(new Event(AUTH_EVENT)) }
   if (!r.ok) {
     let msg = r.statusText

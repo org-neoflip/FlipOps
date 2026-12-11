@@ -4,8 +4,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PGBIN="$(ls -d "$ROOT"/backend/.venv/lib/python*/site-packages/pgserver/pginstall/bin | head -1)"
-PGDATA="${PGDATA:-$ROOT/.pgdata}"
-PGPORT="${PGPORT:-5432}"
+PGDATA="${PGDATA:-$HOME/flipops-pgdata}"
+PGPORT="${PGPORT:-56433}"
 PGLOG="${PGLOG:-$ROOT/.pgdata.log}"
 case "${1:-start}" in
   start)

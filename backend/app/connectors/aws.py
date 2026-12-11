@@ -8,7 +8,7 @@ class AwsConnector(CloudConnector):
     cost_source = "AWS Cost Explorer (fonte primária)"
     auth_type = "IAM Role (AssumeRole)"
     fields = [("access_key_id", "Access Key ID", False, "AKIA..."), ("secret_access_key", "Secret Access Key", True, ""),
-              ("role_arn", "Role ARN (AssumeRole, opcional)", False, "arn:aws:iam::123456789012:role/finops-readonly"),
+              ("role_arn", "Role ARN (AssumeRole, opcional)", False, "arn:aws:iam::123456789012:role/finops-readonly"), ("external_id", "External ID da role (se usado)", False, ""),
               ("tag_key", "Tag de alocação (opcional)", False, "product")]
 
     def _session(self):
@@ -16,7 +16,10 @@ class AwsConnector(CloudConnector):
         s = boto3.Session(aws_access_key_id=self.sec.get("secret_access_key") and self.cfg.get("access_key_id"),
                           aws_secret_access_key=self.sec.get("secret_access_key"), region_name="us-east-1")
         if self.cfg.get("role_arn"):
-            c = s.client("sts").assume_role(RoleArn=self.cfg["role_arn"], RoleSessionName="flipops")["Credentials"]
+            args = {"RoleArn": self.cfg["role_arn"], "RoleSessionName": "flipops", "DurationSeconds": 3600}
+            if self.cfg.get("external_id"):
+                args["ExternalId"] = self.cfg["external_id"]
+            c = s.client("sts").assume_role(**args)["Credentials"]
             s = boto3.Session(aws_access_key_id=c["AccessKeyId"], aws_secret_access_key=c["SecretAccessKey"],
                               aws_session_token=c["SessionToken"], region_name="us-east-1")
         return s

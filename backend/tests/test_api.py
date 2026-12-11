@@ -3,6 +3,8 @@ from datetime import date
 
 from fastapi.testclient import TestClient
 
+from app.config import settings as _settings
+_settings.app_require_auth = False
 from app.connectors.aws import AwsConnector
 from app.main import app
 from app.services.common import forecast
@@ -100,3 +102,16 @@ def test_mapping_duplicate_rule_returns_409():
         assert c.post("/api/mapping/rules", json=body).status_code == 409
     finally:
         c.delete(f"/api/mapping/rules/{rid}")
+
+
+def test_connection_patch_clears_config_fields():
+    comp = c.get("/api/meta").json()["companies"][0]["code"]
+    cid = c.post("/api/connections", json={"company": comp, "cloud": "aws",
+                                           "display_name": "Teste limpa config", "mode": "demo",
+                                           "config": {"role_arn": "arn:x", "access_key_id": "AK"}}).json()["id"]
+    try:
+        c.patch(f"/api/connections/{cid}", json={"company": comp, "config": {"role_arn": "", "access_key_id": "AK2"}})
+        conn = next(x for x in c.get("/api/connections").json() if x["id"] == cid)
+        assert conn["config"] == {"access_key_id": "AK2"}
+    finally:
+        c.delete(f"/api/connections/{cid}")

@@ -1,5 +1,6 @@
 import argparse
 from datetime import date
+from .. import auth
 from .generate import seed_database, default_ref
 
 ap = argparse.ArgumentParser(description="Carrega dados de DEMONSTRACAO (ficticios)")
@@ -22,3 +23,5 @@ else:
     if scalar("SELECT to_regclass('public.org') IS NOT NULL") and scalar("SELECT count(*) FROM org") and not a.reset:
         raise SystemExit("O banco ja possui organizacoes. O seed completo APAGA tudo; use --demo (aditivo) ou --reset para confirmar.")
     seed_database(ref, a.seed)
+auth.ensure_admin_user()  # bootstrap: primeiro admin (trocar a senha no primeiro acesso)
+print("admin inicial: admin@neoflip.local / flipops-dev")

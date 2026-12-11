@@ -239,3 +239,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_resource_account_ext
 
 -- Marca tenants de demonstracao (dados ficticios) para o seletor de modo na UI.
 ALTER TABLE org ADD COLUMN IF NOT EXISTS is_demo boolean NOT NULL DEFAULT false;
+
+-- Autenticacao do produto: usuarios e sessoes persistidos no banco.
+-- Perfis: admin (gestao de usuarios + tudo), editor (leitura e escrita), leitor (somente leitura).
+-- Nada de credencial em codigo ou .env: senha fica so como hash e a role viaja na sessao.
+CREATE TABLE IF NOT EXISTS app_user (
+    id            bigserial PRIMARY KEY,
+    email         text NOT NULL,
+    name          text NOT NULL,
+    password_hash text NOT NULL,
+    role          text NOT NULL DEFAULT 'leitor' CHECK (role IN ('admin','editor','leitor')),
+    is_active     boolean NOT NULL DEFAULT true,
+    created_at    timestamptz NOT NULL DEFAULT now(),
+    updated_at    timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_app_user_email ON app_user(lower(email));
+
+CREATE TABLE IF NOT EXISTS app_session (
+    token_hash  text PRIMARY KEY,
+    user_id     bigint NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    csrf_token  text NOT NULL,
+    expires_at  timestamptz NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ix_app_session_user ON app_session(user_id);

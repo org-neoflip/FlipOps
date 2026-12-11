@@ -1,16 +1,13 @@
-import base64
-import binascii
 import hmac
-from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse
 
+from . import auth
 from .config import ROOT, settings
-from .routers import (company, connections, copilot, executive, governance, inventory, mapping, meta,
+from .routers import (auth as auth_router, company, connections, copilot, executive, governance, inventory, mapping, meta,
                       opportunities, showback)
 from .services.common import org_exists, reset_org_code, set_org_code
 
@@ -18,6 +15,9 @@ app = FastAPI(title="FlipOps", version="1.0.0",
               description="API de FinOps multi-cloud do Grupo Simpar (modo demonstração com dados fictícios).")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
+
+# Rotas de autenticacao que nao exigem sessao previa
+AUTH_EXEMPT = {"/api/auth/login", "/api/auth/logout", "/api/health"}
 
 
 @app.middleware("http")
@@ -32,33 +32,40 @@ async def org_context(request: Request, call_next):
 
 
 @app.middleware("http")
-async def require_basic_auth(request: Request, call_next):
-    if not settings.require_auth:
-        return await call_next(request)
-    if not settings.app_username or not settings.app_password:
-        return PlainTextResponse("Application authentication is not configured.", status_code=503)
+async def session_auth(request: Request, call_next):
+    """Autenticacao por sessao (cookie) com permissao por perfil resolvida no banco.
 
-    scheme, _, token = request.headers.get("authorization", "").partition(" ")
-    try:
-        userpass = base64.b64decode(token, validate=True).decode("utf-8")
-    except (binascii.Error, UnicodeDecodeError):
-        userpass = ""
-    username, separator, password = userpass.partition(":")
-    valid = (
-        scheme.lower() == "basic"
-        and bool(separator)
-        and hmac.compare_digest(username.encode("utf-8"), settings.app_username.encode("utf-8"))
-        and hmac.compare_digest(password.encode("utf-8"), settings.app_password.encode("utf-8"))
-    )
-    if not valid:
-        headers = {"Cache-Control": "no-store"}
-        if not request.url.path.startswith("/api/"):
-            headers["WWW-Authenticate"] = 'Basic realm="Simpar Control Tower"'
-        return PlainTextResponse("Authentication required.", status_code=401, headers=headers)
+    - leitor: somente leitura (GET/HEAD/OPTIONS + POSTs de consulta)
+    - editor: leitura e escrita
+    - admin: tudo, incluindo a gestao de usuarios (/api/auth/users)
+    """
+    if not (settings.require_auth or settings.app_require_auth):
+        return await call_next(request)
+    path = request.url.path
+    if not path.startswith("/api/") or path in AUTH_EXEMPT:
+        return await call_next(request)
+
+    sess = auth.load_session(request.cookies.get(auth.SESSION_COOKIE))
+    if sess is None:
+        return JSONResponse({"detail": "Não autenticado"}, status_code=401)
+
+    if request.method not in auth.SAFE_METHODS:
+        csrf = request.headers.get("x-csrf-token", "")
+        if not csrf or not hmac.compare_digest(csrf, sess["csrf_token"]):
+            return JSONResponse({"detail": "Token CSRF inválido"}, status_code=403)
+
+    if path.startswith("/api/auth/users"):
+        if sess["role"] != "admin":
+            return JSONResponse({"detail": "Apenas administradores podem gerenciar usuários"}, status_code=403)
+    elif request.method not in auth.SAFE_METHODS and path not in auth.READ_ONLY_POST:
+        if not auth.role_at_least(sess["role"], "editor"):
+            return JSONResponse({"detail": "Seu perfil é somente leitura"}, status_code=403)
+
+    request.state.user = sess
     return await call_next(request)
 
 
-for r in (meta, executive, company, showback, opportunities, governance, inventory, copilot, connections, mapping):
+for r in (meta, auth_router, executive, company, showback, opportunities, governance, inventory, copilot, connections, mapping):
     app.include_router(r.router)
 
 # Em producao local (um unico processo) o FastAPI serve o frontend compilado.

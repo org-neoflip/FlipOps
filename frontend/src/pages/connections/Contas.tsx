@@ -15,6 +15,7 @@ import CloudQueueIcon from '@mui/icons-material/CloudQueueOutlined'
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined'
 import CloseIcon from '@mui/icons-material/CloseOutlined'
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined'
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome'
 import { api, useApi, useMeta } from '../../api'
 import { Grid, InfoHint, Kpi, Loading, Panel, StatusChip } from '../../components/ui'
 import { num } from '../../format'
@@ -40,6 +41,7 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
   const [live, setLive] = useState<Record<number, { done: number; total: number | null; resources: number }>>({})
   const [runsDlg, setRunsDlg] = useState<any>(null)
   const [runsData, setRunsData] = useState<any[]>([])
+  const [fix, setFix] = useState<{ run: any; assets: any[]; asset: string; busy: boolean; result: any; err: string | null } | null>(null)
   const timers = useRef<Record<number, ReturnType<typeof setInterval>>>({})
 
   const conns = useApi<any[]>('/api/connections', [rev])
@@ -86,6 +88,27 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
       setRunsData(data)
     } catch {
       setRunsData([])
+    }
+  }
+
+  const openFix = async (r: any) => {
+    setFix({ run: r, assets: [], asset: '', busy: true, result: null, err: null })
+    try {
+      const assets: any[] = await api('/api/connections/framework-assets')
+      setFix((f) => f && { ...f, assets, asset: assets[0]?.id ?? '', busy: false })
+    } catch (e: any) {
+      setFix((f) => f && { ...f, busy: false, err: e.message })
+    }
+  }
+
+  const askFix = async () => {
+    if (!fix?.asset) return
+    setFix((f) => f && { ...f, busy: true, err: null, result: null })
+    try {
+      const result = await api(`/api/connections/runs/${fix.run.id}/suggest-fix`, { method: 'POST', body: JSON.stringify({ asset: fix.asset }) })
+      setFix((f) => f && { ...f, busy: false, result })
+    } catch (e: any) {
+      setFix((f) => f && { ...f, busy: false, err: e.message })
     }
   }
 
@@ -472,6 +495,14 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
                         </Typography>
                       </Box>
                     )}
+
+                    {isError && (
+                      <Box sx={{ mt: 1.5, display: 'flex', justifyContent: 'flex-end' }}>
+                        <Button size="small" variant="outlined" color="warning" startIcon={<AutoAwesomeIcon />} onClick={() => openFix(r)}>
+                          Analisar erro com IA
+                        </Button>
+                      </Box>
+                    )}
                   </Paper>
                 )
               })}
@@ -479,6 +510,41 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
           </DialogContent>
           <DialogActions sx={{ px: 3, py: 1.5 }}>
             <Button onClick={() => setRunsDlg(null)}>Fechar</Button>
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {/* Dialog Sugestão de correção por agente/skill do neoflip-framework */}
+      {fix && (
+        <Dialog open onClose={() => setFix(null)} fullWidth maxWidth="md" slotProps={{ paper: { sx: { borderRadius: 2.5 } } }}>
+          <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pb: 1.5, borderBottom: '1px solid #EAECF0' }}>
+            <AutoAwesomeIcon sx={{ color: C.amber }} />
+            <Typography variant="h6" sx={{ fontWeight: 700, fontSize: 17 }}>
+              Sugestão de correção — {fix.run?.display_name ?? ''}
+            </Typography>
+          </DialogTitle>
+          <DialogContent dividers sx={{ p: 2.5, display: 'grid', gap: 2 }}>
+            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              <TextField select size="small" label="Agente / skill do neoflip-framework" value={fix.asset} onChange={(e) => setFix({ ...fix, asset: e.target.value })} sx={{ minWidth: 320 }} disabled={fix.busy}>
+                {fix.assets.map((a) => <MenuItem key={a.id} value={a.id}>{a.name} ({a.kind})</MenuItem>)}
+              </TextField>
+              <Button variant="contained" startIcon={<AutoAwesomeIcon />} onClick={askFix} disabled={fix.busy || !fix.asset}>
+                {fix.busy ? 'Analisando…' : 'Sugerir correção'}
+              </Button>
+            </Box>
+            {fix.err && <Alert severity="error">{fix.err}</Alert>}
+            {fix.busy && <LinearProgress />}
+            {fix.result?.suggestion && (
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, backgroundColor: '#F9FAFB' }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: '#475467', display: 'block', mb: 1 }}>
+                  Análise gerada por {fix.result.asset?.name ?? fix.asset}
+                </Typography>
+                <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{fix.result.suggestion}</Typography>
+              </Paper>
+            )}
+          </DialogContent>
+          <DialogActions sx={{ px: 3, py: 1.5 }}>
+            <Button onClick={() => setFix(null)}>Fechar</Button>
           </DialogActions>
         </Dialog>
       )}

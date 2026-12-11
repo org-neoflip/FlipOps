@@ -3,7 +3,7 @@ import { Box, Button, TextField, Typography } from '@mui/material'
 import InsightsIcon from '@mui/icons-material/InsightsOutlined'
 import SavingsIcon from '@mui/icons-material/SavingsOutlined'
 import CloudQueueIcon from '@mui/icons-material/CloudQueueOutlined'
-import { api, clearAuth, setAuth } from '../api'
+import { api, clearAuth, setAuthed, setCsrf } from '../api'
 
 const FEATURES = [
   { icon: <CloudQueueIcon />, t: 'Multi-cloud unificado', d: 'AWS, Azure, OCI, Google Cloud e Huawei' },
@@ -19,9 +19,12 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setError('')
-    setAuth(user.trim(), pass)
-    try { await api('/api/meta'); onSuccess() }
-    catch { clearAuth(); setError('Usuário ou senha inválidos') }
+    try {
+      const s = await api<{ user: unknown; csrf_token: string }>('/api/auth/login', {
+        method: 'POST', body: JSON.stringify({ email: user.trim(), password: pass }),
+      })
+      setCsrf(s.csrf_token); setAuthed(); onSuccess()
+    } catch { clearAuth(); setError('E-mail ou senha inválidos') }
     finally { setBusy(false) }
   }
 

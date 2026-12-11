@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
 import { Box, Chip, Tooltip, Typography } from '@mui/material'
 import DashboardIcon from '@mui/icons-material/SpaceDashboardOutlined'
+import PeopleIcon from '@mui/icons-material/GroupOutlined'
 import BusinessIcon from '@mui/icons-material/BusinessOutlined'
 import AccountTreeIcon from '@mui/icons-material/AccountTreeOutlined'
 import SavingsIcon from '@mui/icons-material/SavingsOutlined'
@@ -9,7 +10,7 @@ import GavelIcon from '@mui/icons-material/GavelOutlined'
 import Inventory2Icon from '@mui/icons-material/Inventory2Outlined'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined'
 import CableIcon from '@mui/icons-material/CableOutlined'
-import { api, AUTH_EVENT, clearAuth, getAuth, Meta, MetaCtx } from './api'
+import { api, AUTH_EVENT, clearAuth, isAuthed, SessionCtx, SessionUser, setCsrf, Meta, MetaCtx } from './api'
 import { mlong } from './format'
 import { C } from './theme'
 import { DemoChip, Loading } from './components/ui'
@@ -24,6 +25,7 @@ import Governance from './pages/Governance'
 import Inventory from './pages/Inventory'
 import Copilot from './pages/Copilot'
 import Connections from './pages/Connections'
+import Usuarios from './pages/Usuarios'
 
 const NAV: NavItem[] = [
   { to: '/executivo', sub: 'Visão consolidada', label: 'Executivo · CIO Grupo', icon: <DashboardIcon /> },
@@ -40,26 +42,32 @@ export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
   const [orgs, setOrgs] = useState<{ code: string; name: string; is_demo: boolean }[]>([])
   const [err, setErr] = useState<string | null>(null)
-  const [authed, setAuthed] = useState<boolean>(!!getAuth())
+  const [authed, setAuthed] = useState<boolean>(isAuthed())
+  const [user, setUser] = useState<SessionUser | null>(null)
   const loc = useLocation()
   useEffect(() => {
-    const out = () => { setMeta(null); setAuthed(false) }
+    const out = () => { setMeta(null); setUser(null); setAuthed(false) }
     window.addEventListener(AUTH_EVENT, out)
     return () => window.removeEventListener(AUTH_EVENT, out)
   }, [])
   useEffect(() => {
     if (authed === false) return
+    api<{ user: SessionUser; csrf_token: string }>('/api/auth/me')
+      .then((m) => { setCsrf(m.csrf_token); setUser(m.user) })
+      .catch(() => { clearAuth(); setAuthed(false) })
     api<Meta>('/api/meta').then((m) => { setMeta(m); setAuthed(true) }).catch((e) => setErr(String(e.message)))
     api<any[]>('/api/orgs').then(setOrgs).catch(() => {})
   }, [authed])
-  const logout = () => { clearAuth(); setMeta(null); setAuthed(false) }
+  const logout = () => { api('/api/auth/logout', { method: 'POST' }).catch(() => {}); clearAuth(); setMeta(null); setUser(null); setAuthed(false) }
   if (authed === false) return <Login onSuccess={() => { setErr(null); setAuthed(true) }} />
   if (!meta) return <Loading error={err ? `Não foi possível carregar a API: ${err}. Verifique se o backend está em execução.` : null} />
   const title = NAV.find((n) => loc.pathname.startsWith(n.to))?.label ?? ''
+  const nav = user?.role === 'admin' ? [...NAV, { to: '/usuarios', sub: 'Perfis e acessos', label: 'Usuários', icon: <PeopleIcon /> }] : NAV
   return (
+    <SessionCtx.Provider value={user}>
     <MetaCtx.Provider value={meta}>
       <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-        <Sidebar items={NAV} orgName={meta.org.name} onLogout={logout} />
+        <Sidebar items={nav} orgName={meta.org.name} onLogout={logout} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box component="header" sx={{ height: 56, px: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: 'rgba(255,255,255,.85)', backdropFilter: 'blur(8px)', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
             <Typography sx={{ fontWeight: 700, color: C.ink, fontSize: 14, fontFamily: '"Sora",sans-serif' }}>{title}</Typography>
@@ -82,10 +90,12 @@ export default function App() {
               <Route path="/inventario" element={<Inventory />} />
               <Route path="/copilot" element={<Copilot />} />
               <Route path="/conexoes" element={<Connections />} />
+              <Route path="/usuarios" element={<Usuarios />} />
             </Routes>
           </Box>
         </Box>
       </Box>
     </MetaCtx.Provider>
+    </SessionCtx.Provider>
   )
 }
