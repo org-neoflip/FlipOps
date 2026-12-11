@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Route, Routes, Navigate, useLocation } from 'react-router-dom'
-import { Box, Chip, FormControl, List, ListItemButton, ListItemIcon, ListItemText, MenuItem, Select, Tooltip, Typography } from '@mui/material'
+import { Route, Routes, Navigate, useLocation } from 'react-router-dom'
+import { Box, Chip, Tooltip, Typography } from '@mui/material'
 import DashboardIcon from '@mui/icons-material/SpaceDashboardOutlined'
 import BusinessIcon from '@mui/icons-material/BusinessOutlined'
 import AccountTreeIcon from '@mui/icons-material/AccountTreeOutlined'
@@ -9,11 +9,13 @@ import GavelIcon from '@mui/icons-material/GavelOutlined'
 import Inventory2Icon from '@mui/icons-material/Inventory2Outlined'
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesomeOutlined'
 import CableIcon from '@mui/icons-material/CableOutlined'
-import { api, currentOrg, Meta, MetaCtx, setOrg } from './api'
+import { api, AUTH_EVENT, clearAuth, getAuth, Meta, MetaCtx } from './api'
 import { mlong } from './format'
 import { C } from './theme'
 import { DemoChip, Loading } from './components/ui'
-import { FlipOpsLogo } from './components/Logo'
+import { OrgSwitcher } from './components/OrgSwitcher'
+import { Sidebar, NavItem } from './components/Sidebar'
+import Login from './pages/Login'
 import Executive from './pages/Executive'
 import Company from './pages/Company'
 import Showback from './pages/Showback'
@@ -23,64 +25,46 @@ import Inventory from './pages/Inventory'
 import Copilot from './pages/Copilot'
 import Connections from './pages/Connections'
 
-const NAV = [
-  { to: '/executivo', label: 'Executivo · CIO Grupo', icon: <DashboardIcon /> },
-  { to: '/empresa', label: 'CIO Empresa', icon: <BusinessIcon /> },
-  { to: '/showback', label: 'Showback e Chargeback', icon: <AccountTreeIcon /> },
-  { to: '/oportunidades', label: 'FinOps Opportunities', icon: <SavingsIcon /> },
-  { to: '/governanca', label: 'Governança', icon: <GavelIcon /> },
-  { to: '/inventario', label: 'Inventário Multicloud', icon: <Inventory2Icon /> },
-  { to: '/copilot', label: 'IA FinOps Copilot', icon: <AutoAwesomeIcon /> },
-  { to: '/conexoes', label: 'Configurações', icon: <CableIcon /> },
+const NAV: NavItem[] = [
+  { to: '/executivo', sub: 'Visão consolidada', label: 'Executivo · CIO Grupo', icon: <DashboardIcon /> },
+  { to: '/empresa', sub: 'Por empresa', label: 'CIO Empresa', icon: <BusinessIcon /> },
+  { to: '/showback', sub: 'Rateio de custos', label: 'Showback e Chargeback', icon: <AccountTreeIcon /> },
+  { to: '/oportunidades', sub: 'Economia potencial', label: 'FinOps Opportunities', icon: <SavingsIcon /> },
+  { to: '/governanca', sub: 'Tags e políticas', label: 'Governança', icon: <GavelIcon /> },
+  { to: '/inventario', sub: 'Recursos em nuvem', label: 'Inventário Multicloud', icon: <Inventory2Icon /> },
+  { to: '/copilot', sub: 'Assistente de IA', label: 'IA FinOps Copilot', icon: <AutoAwesomeIcon /> },
+  { to: '/conexoes', sub: 'Contas e rateio', label: 'Configurações', icon: <CableIcon /> },
 ]
 
 export default function App() {
   const [meta, setMeta] = useState<Meta | null>(null)
   const [orgs, setOrgs] = useState<{ code: string; name: string; is_demo: boolean }[]>([])
   const [err, setErr] = useState<string | null>(null)
+  const [authed, setAuthed] = useState<boolean>(!!getAuth())
   const loc = useLocation()
   useEffect(() => {
-    api<Meta>('/api/meta').then(setMeta).catch((e) => setErr(String(e.message)))
-    api<any[]>('/api/orgs').then(setOrgs).catch(() => {})
+    const out = () => { setMeta(null); setAuthed(false) }
+    window.addEventListener(AUTH_EVENT, out)
+    return () => window.removeEventListener(AUTH_EVENT, out)
   }, [])
+  useEffect(() => {
+    if (authed === false) return
+    api<Meta>('/api/meta').then((m) => { setMeta(m); setAuthed(true) }).catch((e) => setErr(String(e.message)))
+    api<any[]>('/api/orgs').then(setOrgs).catch(() => {})
+  }, [authed])
+  const logout = () => { clearAuth(); setMeta(null); setAuthed(false) }
+  if (authed === false) return <Login onSuccess={() => { setErr(null); setAuthed(true) }} />
   if (!meta) return <Loading error={err ? `Não foi possível carregar a API: ${err}. Verifique se o backend está em execução.` : null} />
   const title = NAV.find((n) => loc.pathname.startsWith(n.to))?.label ?? ''
   return (
     <MetaCtx.Provider value={meta}>
       <Box sx={{ display: 'flex', minHeight: '100vh' }}>
-        <Box component="aside" sx={{ width: 256, flexShrink: 0, bgcolor: C.navy, color: '#fff', position: 'sticky', top: 0, height: '100vh', display: 'flex', flexDirection: 'column' }}>
-          <Box sx={{ p: 2.5, pb: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-              <FlipOpsLogo width={212} />
-            </Box>
-          </Box>
-          <List sx={{ px: 1.25, flex: 1 }}>
-            {NAV.map((n) => (
-              <ListItemButton key={n.to} component={NavLink} to={n.to} sx={{ borderRadius: 2, mb: 0.25, color: '#C7CDD9', py: 1,
-                '&.active': { bgcolor: 'rgba(79,70,229,.28)', color: '#fff' }, '&:hover': { bgcolor: 'rgba(255,255,255,.06)' } }}>
-                <ListItemIcon sx={{ minWidth: 36, color: 'inherit' }}>{n.icon}</ListItemIcon>
-                <ListItemText primary={n.label} slotProps={{ primary: { sx: { fontSize: 13.5, fontWeight: 600 } } }} />
-              </ListItemButton>
-            ))}
-          </List>
-          <Box sx={{ p: 2, borderTop: '1px solid rgba(255,255,255,.08)' }}>
-            <Typography sx={{ fontSize: 11, color: '#98A2B3' }}>Organização</Typography>
-            <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{meta.org.name}</Typography>
-            <Typography sx={{ fontSize: 11, color: '#667085', mt: 0.5 }}>v1.0 · modo local</Typography>
-          </Box>
-        </Box>
+        <Sidebar items={NAV} orgName={meta.org.name} onLogout={logout} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Box component="header" sx={{ height: 56, px: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: '#fff', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
-            <Typography sx={{ fontWeight: 600, color: C.slate, fontSize: 14 }}>{title}</Typography>
+          <Box component="header" sx={{ height: 56, px: 3, display: 'flex', alignItems: 'center', justifyContent: 'space-between', bgcolor: 'rgba(255,255,255,.85)', backdropFilter: 'blur(8px)', borderBottom: `1px solid ${C.line}`, position: 'sticky', top: 0, zIndex: 5 }}>
+            <Typography sx={{ fontWeight: 700, color: C.ink, fontSize: 14, fontFamily: '"Sora",sans-serif' }}>{title}</Typography>
             <Box sx={{ display: 'flex', gap: 1.25, alignItems: 'center' }}>
-              {orgs.length > 1 && (
-                <FormControl size="small">
-                  <Select value={currentOrg() || meta.org.code} onChange={(e) => setOrg(e.target.value)}
-                    sx={{ fontSize: 12, height: 30, bgcolor: meta.demo_mode ? '#FFFBEB' : '#fff' }}>
-                    {orgs.map((o) => <MenuItem key={o.code} value={o.code} sx={{ fontSize: 13 }}>{o.name}{o.is_demo ? ' (demo)' : ''}</MenuItem>)}
-                  </Select>
-                </FormControl>
-              )}
+              <OrgSwitcher orgs={orgs} active={meta.org.code} demo={meta.demo_mode} />
               <DemoChip />
               <Tooltip title="Mês fechado de referência dos dados"><Chip size="small" variant="outlined" label={`Referência: ${mlong(meta.reference_month)}`} /></Tooltip>
               <Chip size="small" variant="outlined" label="BRL" />

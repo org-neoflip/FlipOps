@@ -65,10 +65,10 @@ export const Kpi = ({ label, value, sub, delta, good, accent = C.indigo, hint }:
   const up = (delta ?? 0) > 0
   const isGood = delta == null ? true : good === 'down' ? !up : good === 'up' ? up : true
   return (
-    <Card sx={{ p: 2.25, position: 'relative', overflow: 'hidden' }} title={hint}>
-      <Box sx={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4, bgcolor: accent }} />
+    <Card sx={{ p: 2.25, position: 'relative', overflow: 'hidden', background: `linear-gradient(135deg, ${accent}14 0%, #fff 55%)`, '&:hover': { transform: 'translateY(-2px)', boxShadow: `0 8px 24px ${accent}26` } }} title={hint}>
+      <Box sx={{ position: 'absolute', left: 0, top: 0, right: 0, height: 3, background: `linear-gradient(90deg, ${accent}, ${accent}00)` }} />
       <Typography variant="caption" sx={{ color: C.slate, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: 11 }}>{label}</Typography>
-      <Typography sx={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.25, mt: 0.5 }}>{value}</Typography>
+      <Typography sx={{ fontSize: 26, fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.25, mt: 0.5, fontFamily: '"Sora","Inter",sans-serif' }}>{value}</Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5, minHeight: 20 }}>
         {delta != null && (
           <Box sx={{ display: 'inline-flex', alignItems: 'center', color: isGood ? C.teal : C.rose, fontWeight: 700, fontSize: 12 }}>

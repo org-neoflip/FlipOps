@@ -6,10 +6,17 @@ export const ORG_KEY = 'flipops_org'
 export const currentOrg = () => localStorage.getItem(ORG_KEY) || ''
 export const setOrg = (code: string) => { localStorage.setItem(ORG_KEY, code); window.location.reload() }
 
+const AUTH_KEY = 'flipops_auth'
+export const getAuth = () => sessionStorage.getItem(AUTH_KEY)
+export const setAuth = (user: string, pass: string) => sessionStorage.setItem(AUTH_KEY, btoa(unescape(encodeURIComponent(`${user}:${pass}`))))
+export const clearAuth = () => sessionStorage.removeItem(AUTH_KEY)
+export const AUTH_EVENT = 'flipops:unauthorized'
+
 export async function api<T = any>(url: string, init?: RequestInit): Promise<T> {
   const apiUrl = url.startsWith('/api/') ? `${BASE_PATH}${url}` : url
   const org = currentOrg()
-  const r = await fetch(apiUrl, { headers: { 'Content-Type': 'application/json', ...(org ? { 'X-Org-Code': org } : {}) }, ...init })
+  const r = await fetch(apiUrl, { headers: { 'Content-Type': 'application/json', ...(org ? { 'X-Org-Code': org } : {}), ...(getAuth() ? { Authorization: `Basic ${getAuth()}` } : {}) }, ...init })
+  if (r.status === 401) { clearAuth(); window.dispatchEvent(new Event(AUTH_EVENT)) }
   if (!r.ok) {
     let msg = r.statusText
     try { msg = (await r.json()).detail || msg } catch { /* ignore */ }

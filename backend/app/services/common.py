@@ -41,6 +41,11 @@ def org_code() -> str:
     return _ORG_CTX.get() or settings.org_code
 
 
+def forget_org(code: str) -> None:
+    _org_exists.pop(code, None)
+    _org_id_cache.pop(code, None)
+
+
 def org_exists(code: str) -> bool:
     v = _cache_get(_org_exists, code)
     if v is None:

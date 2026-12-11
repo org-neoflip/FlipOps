@@ -1,5 +1,7 @@
 from fastapi import APIRouter
+from pydantic import BaseModel
 from ..db import q
+from ..services.orgs import create_org, list_orgs
 from ..services.common import add_months, month_range, org_id, reference_month
 
 router = APIRouter(prefix="/api", tags=["meta"])
@@ -12,7 +14,17 @@ def health():
 
 @router.get("/orgs")
 def orgs():
-    return q("SELECT code, name, is_demo FROM org ORDER BY is_demo, id")
+    return list_orgs()
+
+
+class OrgIn(BaseModel):
+    code: str
+    name: str
+
+
+@router.post("/orgs", status_code=201)
+def new_org(body: OrgIn):
+    return create_org(body.code, body.name)
 
 
 @router.get("/meta")

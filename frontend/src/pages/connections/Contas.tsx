@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
   Divider, IconButton, LinearProgress, MenuItem, Paper, Table, TableBody, TableCell,
@@ -394,7 +394,6 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
       {dlg && (
         <AccountDialog
           specs={specs}
-          companies={meta.companies}
           account={dlg === 'edit' ? editing : undefined}
           onClose={(done) => {
             setDlg(null)
@@ -487,9 +486,11 @@ export default function Contas({ embedded = false }: { embedded?: boolean }) {
   )
 }
 
-function AccountDialog({ specs, companies, account, onClose }: { specs: any[]; companies: any[]; account?: any; onClose: (done?: boolean) => void }) {
+function AccountDialog({ specs, account, onClose }: { specs: any[]; account?: any; onClose: (done?: boolean) => void }) {
+  const { data: fresh } = useApi<any[]>('/api/company')
+  const companies = fresh ?? []
   const [provider, setProvider] = useState(account?.cloud_code ?? 'oci')
-  const [company, setCompany] = useState(account?.company_code ?? companies[0]?.code ?? '')
+  const [company, setCompany] = useState(account?.company_code ?? '')
   const [mode, setMode] = useState<'live' | 'demo'>(account?.mode ?? 'live')
   const spec = specs.find((s) => s.cloud === provider)
   const [name, setName] = useState(account?.display_name ?? '')
@@ -503,6 +504,10 @@ function AccountDialog({ specs, companies, account, onClose }: { specs: any[]; c
   const [secrets, setSecrets] = useState<Record<string, string>>({})
   const [err, setErr] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (!company && companies.length) setCompany(companies[0].code)
+  }, [company, companies])
 
   const save = async () => {
     setSaving(true)
@@ -575,6 +580,8 @@ function AccountDialog({ specs, companies, account, onClose }: { specs: any[]; c
             value={company}
             sx={{ flex: 1 }}
             onChange={(e) => setCompany(e.target.value)}
+            error={!companies.length}
+            helperText={companies.length ? undefined : 'Cadastre uma empresa em Configurações → Empresas'}
           >
             {companies.map((c) => (
               <MenuItem key={c.code} value={c.code}>
@@ -647,7 +654,7 @@ function AccountDialog({ specs, companies, account, onClose }: { specs: any[]; c
       </DialogContent>
       <DialogActions sx={{ px: 3, py: 2 }}>
         <Button onClick={() => onClose()}>Cancelar</Button>
-        <Button variant="contained" onClick={save} disabled={!name.trim() || saving}>
+        <Button variant="contained" onClick={save} disabled={!name.trim() || !company || saving}>
           {saving ? 'Salvando…' : 'Salvar conta'}
         </Button>
       </DialogActions>

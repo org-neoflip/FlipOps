@@ -51,11 +51,10 @@ async def require_basic_auth(request: Request, call_next):
         and hmac.compare_digest(password.encode("utf-8"), settings.app_password.encode("utf-8"))
     )
     if not valid:
-        return PlainTextResponse(
-            "Authentication required.",
-            status_code=401,
-            headers={"WWW-Authenticate": 'Basic realm="Simpar Control Tower"', "Cache-Control": "no-store"},
-        )
+        headers = {"Cache-Control": "no-store"}
+        if not request.url.path.startswith("/api/"):
+            headers["WWW-Authenticate"] = 'Basic realm="Simpar Control Tower"'
+        return PlainTextResponse("Authentication required.", status_code=401, headers=headers)
     return await call_next(request)
 
 
