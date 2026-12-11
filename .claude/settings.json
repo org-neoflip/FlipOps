@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "extraKnownMarketplaces": {
+    "neoflip-engineering": {
+      "source": {
+        "source": "github",
+        "repo": "org-neoflip/neoflip-engineering-standards"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "neoflip-standards@neoflip-engineering": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./**/.env)",
+      "Read(./**/.secret_key)",
+      "Read(./**/*.pem)"
+    ]
+  }
+}
